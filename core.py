@@ -1,6 +1,6 @@
-"""DocWriter (github.com/docwriter-org/docwriter, MIT) as an app (app_kit/DESIGN.md step 8): its page -- a writing app
+"""DocWriter (github.com/docwriter-org/docwriter, MIT) as an app (application_layer/app_kit/DESIGN.md step 8): its page -- a writing app
 where the author and an agent edit the same draft, the agent's edits proposed beside the text until the author accepts
-them -- built against this backend (assets/src/docwriter -> panel/), and what its own server did, done here or in the
+them -- built against this backend (ag_apps/docwriter/src -> panel/), and what its own server did, done here or in the
 page. Moved from the dashboard (ag_dashboard/docwriter.py) as it was: what changed is how it reaches the rest.
 
     each DocWriter        an instance of the app (backend.py's DocWriterApp): its KEY is the instance's id, its folder
@@ -38,7 +38,7 @@ import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
-from app_kit import tex
+from application_layer.app_kit import tex
 
 try:
     from pycrdt import Doc

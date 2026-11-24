@@ -1,7 +1,7 @@
 # DocWriter (github.com/docwriter-org/docwriter, MIT): a writing app where the author and an agent edit the same draft,
 # the agent's edits proposed beside the text until the author accepts them. One per folder it is opened on, each with
 # an agent of its own (started with it), who alone is given its tools and instructions. Its page is DocWriter's own,
-# built against this app's backend (assets/src/docwriter -> panel/, tools.json, instructions.md).
+# built against this app's backend (ag_apps/docwriter/src -> panel/, tools.json, instructions.md).
 name = "docwriter"
 label = "DocWriter"
 version = "1"
