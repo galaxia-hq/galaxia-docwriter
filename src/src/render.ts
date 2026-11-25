@@ -5,7 +5,8 @@
 // records it in the gatherer (agents.transcript), streamed back as the events DocWriter's page reads -- its words,
 // thinking, tool calls and results, a question it asks -- until the turn is over (actor.ts: agents.states' status
 // of it). The hooks DocWriter runs on its agent's turns run here too: PostToolUse after each matching call's result,
-// Stop at the turn's end (${base}/api/hooks/run).
+// Stop at the turn's end (its backend's api/hooks/run). Each request of its backend through the panel kit
+// (galaxia.request).
 //
 // Not as upstream: no retry round (a feedback turn that proposed nothing is not run again), no images (the message
 // is typed), no cost; a plan-first turn ends with the actor's plan in words, shown as DocWriter's plan card.
@@ -18,29 +19,24 @@ import { findReviewer, type Reviewer } from '$lib/shared/reviewers';
 import { buildCritiqueMessage } from '$lib/server/reviewers';
 import { isBinaryTabPath } from './server/document-files';
 import { getYDocForTab, whenYDocReadyForTab } from './yjs-doc';
-import { base } from './base';
 import { config, meta, tabs, noteTabs } from './state';
 import { current, onActor } from './actor';
 import { galaxia, agent } from './galaxia';
 
-const json = { 'Content-Type': 'application/json' };
 const PROMPT_DIFF_CAP_CHARS = 8_000;
 const QUIET_MS = 20_000;            // a turn whose actor has been idle this long, with nothing new, is over
 const POLL_MS = 1_500;              // the most between two looks at the gatherer, the page's notice aside
 const SILENT_MS = 20_000;           // no word of the message in the gatherer this long: the actor may be held up
 const DOC_TOOLS = /(?:^|__|\.|docwriter_)(edit_doc|read_doc|write_doc|comment_doc|reply_to_comment|list_threads)$/;
 
-async function getJSON(url: string): Promise<any> {
-	const res = await fetch(url);
-	if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-	return res.json();
-}
+/** Its backend's answer to GET `path` (DocWriter's own /api: api/<route>). */
+const ask = (path: string): Promise<any> => galaxia().request(path);
 
 async function kvGet(names: string[]): Promise<Record<string, string | null>> {
-	return getJSON(`${base}/kv?${new URLSearchParams({ names: JSON.stringify(names) })}`);
+	return galaxia().request('kv', undefined, { query: { names: JSON.stringify(names) } });
 }
 async function kvSet(values: Record<string, string>): Promise<void> {
-	await fetch(`${base}/kv`, { method: 'POST', headers: json, body: JSON.stringify({ set: values }) });
+	await galaxia().request('kv', { set: values }).catch((e) => console.error('DocWriter: not kept:', e));
 }
 
 // ---- The per-turn prompt: upstream's, from this page's documents --------------------------------------------------
@@ -256,7 +252,7 @@ type Emit = (event: string, data: Record<string, unknown>) => void;
 
 async function runHooks(emit: Emit, event: string, tool?: string, file?: string): Promise<void> {
 	let hooks: any[] = [];
-	try { hooks = (await getJSON(`${base}/api/hooks`)).hooks ?? []; } catch { return; }
+	try { hooks = (await ask('api/hooks')).hooks ?? []; } catch { return; }
 	for (const h of hooks) {
 		if (h.enabled === false || h.event !== event) continue;
 		if (event !== 'Stop' && h.matcher) {
@@ -266,12 +262,11 @@ async function runHooks(emit: Emit, event: string, tool?: string, file?: string)
 		}
 		emit('hook_run', { hookId: h.id, event, command: h.command, status: 'running' });
 		try {
-			const res = await fetch(`${base}/api/hooks/run`, { method: 'POST', headers: json, body: JSON.stringify({ id: h.id, file }) });
-			const got = await res.json();
+			const got = await galaxia().request('api/hooks/run', { id: h.id, file });
 			emit('hook_run', { ...(got.entry ?? {}), hookId: h.id, event, command: h.command,
-				status: got.entry?.status ?? 'failed', ...(got.entry ? {} : { stderr: got.error ?? `HTTP ${res.status}` }) });
+				status: got.entry?.status ?? 'failed', ...(got.entry ? {} : { stderr: got.error ?? 'no result' }) });
 		} catch (e) {
-			emit('hook_run', { hookId: h.id, event, command: h.command, status: 'failed', stderr: String(e) });
+			emit('hook_run', { hookId: h.id, event, command: h.command, status: 'failed', stderr: (e as Error)?.message ?? String(e) });
 		}
 	}
 }
@@ -365,14 +360,14 @@ export async function render(body: any, signal: AbortSignal | null | undefined):
 			};
 			try {
 				if (config.error) throw new Error(config.error);
-				noteTabs(await getJSON(`${base}/api/tabs`));
+				noteTabs(await ask('api/tabs'));
 				const textTabs = tabs.order.filter((t) => !isBinaryTabPath(t));
 				const previewTabs = tabs.order.filter((t) => isBinaryTabPath(t));
 				const active = tabs.active;
 				const infos = await tabInfos(textTabs);
 				let reviewer: Reviewer | null = null;
 				if (body.reviewerId) {
-					const customs = (await getJSON(`${base}/api/reviewers`).catch(() => ({ reviewers: [] }))).reviewers ?? [];
+					const customs = (await ask('api/reviewers').catch(() => ({ reviewers: [] }))).reviewers ?? [];
 					reviewer = findReviewer(body.reviewerId, customs);
 				}
 				const userMessage: string = typeof body.userMessage === 'string' ? body.userMessage : '';

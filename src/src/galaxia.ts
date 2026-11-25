@@ -1,7 +1,9 @@
-// Galaxia's panel kit (/_ag/galaxia.js, which index.html loads from the app's own origin; its types are Galaxia's
+// Galaxia's panel kit (/_galaxia/galaxia.js, which index.html loads from the app's own origin; its types are Galaxia's
 // application_layer/app_kit/js/galaxia.d.ts): this page's one way to Galaxia around it -- `Galaxia.connect()`'s object,
 // bound to this DocWriter's instance. `connectGalaxia` once, first (main.ts); then:
-//   galaxia()        the object: its agents' calls (send, answer, interrupt, transcript), its tools' (tools.handle)
+//   galaxia()        the object: its agents' calls (send, answer, interrupt, transcript), its tools' (tools.handle),
+//                    its backend's requests (request: its JSON answer; refused, an Error with the backend's words),
+//                    its settings as the user changes them (settings.onChange)
 //   agent()          this DocWriter's agent: the first attached to it (the one started with it) -- asked once as the
 //                    page connects, then as its backend tells its panels, each time one is attached or detached
 //                    ({agents: [...]}: backend.py)
@@ -25,9 +27,18 @@ interface Stream<T> {
 	readonly done: Promise<Error | null>;
 }
 
+/** galaxia.request's options (galaxia.d.ts's GalaxiaRequestOptions): what of them this page uses. */
+export interface RequestOptions {
+	query?: Record<string, string>;
+	keepalive?: boolean;
+}
+
 /** The object `Galaxia.connect()` gives (galaxia.d.ts's Galaxia): what of it this page uses. */
 export interface Kit {
 	readonly instance: { app: string; group: string; id: string; folder: string | null };
+	/** Its backend's request `path` for this DocWriter (a body: POST) -> its JSON answer; refused, an Error. */
+	request<T = any>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
+	readonly settings: { onChange(fn: (settings: Record<string, unknown>) => void): void };
 	readonly agents: {
 		attached(): Promise<unknown[]>;
 		states(each: (item: { channel?: string; state?: AgentState | null }) => void): Stream<unknown>;

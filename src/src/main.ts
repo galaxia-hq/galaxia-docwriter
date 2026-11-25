@@ -19,14 +19,16 @@ import { makeBus, installLive } from './bus';
 import { useBus } from './yjs-doc';
 import App from './App.svelte';
 import { onTheme } from './actor';
-import { connectGalaxia } from './galaxia';
+import { connectGalaxia, galaxia } from './galaxia';
 import { selectedTheme } from '$lib/stores';
 import { themes, applyTheme } from '$lib/themes';
 
 await connectGalaxia();                           // Galaxia around this frame (its panel kit), first
 await loadConfig();
 setRoot(config.root);
-(globalThis as { __dwWake?: boolean }).__dwWake = config.wake;   // a pause in typing wakes the agent (vite.config.mjs)
+// a pause in typing wakes the agent (vite.config.mjs): the app's setting, as the user changes it
+(globalThis as { __dwWake?: boolean }).__dwWake = config.wake;
+galaxia().settings.onChange((s) => { (globalThis as { __dwWake?: boolean }).__dwWake = !!s.wake; });
 // DocWriter's menus, less what is not offered here: Word comments, style calibration and its study data, its own
 // agent sessions, API keys and skills (the actor has its own model, login, sessions and skills)
 const LEFT_OUT = new Set(['Import feedback…', 'Calibrate your style', 'Export study data', 'Sessions', 'API keys', 'Skills']);

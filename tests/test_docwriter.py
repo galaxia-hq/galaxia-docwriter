@@ -1,10 +1,11 @@
 """DocWriter's own tests, run as its own repository runs them (`python -m unittest discover -s tests` in the app's
 folder, against an installed Galaxia: application_layer/testing/README.md): its documents shared between its pages
-(pycrdt, kept unread), the file on disk folded in by one page, DocWriter's own routes, its records, its guard on the
-agent's own edits -- its backend run against a fake Galaxia (galaxia_app.testing's FakeGalaxia), and as its own process
-under a real dashboard (application_layer.testing's Dashboard: the host's tool gateway gives only an attached agent its
-tools, instructions and guard), its older actors adopted, what it kept in the dashboard's own database copied once --
-and its panel built from the DocWriter its submodule pins, pdf.js's viewer in it."""
+(pycrdt, kept unread), the file on disk folded in by one page, DocWriter's own routes, its pages let go with their
+panels, its setting, its records, its guard on the agent's own edits -- its backend's `setup` run against a fake Galaxia
+(galaxia_app.testing's FakeGalaxia), and as its own process under a real dashboard (application_layer.testing's
+Dashboard: the host's tool gateway gives only an attached agent its tools, instructions and guard), its older actors
+adopted, what it kept in the dashboard's own database copied once -- and its panel built from the DocWriter its
+submodule pins, pdf.js's viewer in it."""
 import base64
 import glob
 import json
@@ -21,7 +22,6 @@ import unittest
 from unittest import mock
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, APP)                         # its modules, as galaxia_app.run imports them: from its folder
 
 # Galaxia's harness first: the galaxia_app imported after is the one Galaxia's dashboard runs the app's process with
 from application_layer.testing import Dashboard, HomeBase  # noqa: E402
@@ -30,8 +30,7 @@ from galaxia_app import Invalid  # noqa: E402
 from galaxia_app.manifest import load  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
-import backend  # noqa: E402
-import core  # noqa: E402
+from galaxia_docwriter import backend, core  # noqa: E402
 
 PANEL = os.path.join(APP, "panel")
 
@@ -59,10 +58,9 @@ class Folder(unittest.TestCase):
         self.root = os.path.join(os.path.realpath(self.tmp.name), "work")
         os.makedirs(self.root)
         self.write("draft.md", "# Title\n\nBody.\n")
-        saved = core.DB_PATH, core.CONFIG
+        saved = core.DB_PATH
         core.DB_PATH = os.path.join(self.tmp.name, "data", "docwriter.db")
-        core.CONFIG = os.path.join(self.tmp.name, "config.toml")
-        self.addCleanup(lambda: setattr(core, "DB_PATH", saved[0]) or setattr(core, "CONFIG", saved[1]))
+        self.addCleanup(setattr, core, "DB_PATH", saved)
 
     def write(self, name: str, text: str) -> str:
         path = os.path.join(self.root, name)
@@ -222,8 +220,9 @@ class DocWritersTest(Kept):
         self.assertEqual(core.kv_get(self.root, ["tabs-like"]), {"tabs-like": "x"})                      # per folder
         self.assertTrue(os.path.isfile(core.DB_PATH))                                                     # its own
 
-    def test_a_page_is_told_what_concerns_it_and_let_go_once_gone(self):
-        self.dws.join_page(self.key, "p1")
+    def test_a_page_is_told_what_concerns_it_and_let_go_with_its_panel(self):
+        self.dws.join_page(self.key, "p1", "panel-1")
+        self.dws.join_page(self.key, "p2", "panel-2")
         self.api("PUT", "hooks", body={"hooks": [{"id": "h", "event": "Stop", "command": "printf built > {{stem}}.out",
                                                   "output": "{{stem}}.out"}]})
         self.dws._run_hook(self.root, "h", "paper.tex")
@@ -233,9 +232,9 @@ class DocWritersTest(Kept):
         joined = self.dws.join_doc(self.key, "p1", "draft.md")
         self.assertIn("seed", joined)
         self.assertTrue(self.dws.alive(self.key, "p1"))
-        with mock.patch.object(core, "PAGE_GONE", 0):
-            self.dws.sweep()                                  # not heard from: let go
+        self.dws.let_go(self.key, "panel-1")                  # its panel gone (closed, reloaded): let go
         self.assertFalse(self.dws.alive(self.key, "p1"))
+        self.assertTrue(self.dws.alive(self.key, "p2"))       # another panel's: not
         with self.assertRaises(core.DocWriterError):
             self.dws.join_doc(self.key, "p1", "draft.md")     # it joins again first
 
@@ -274,8 +273,8 @@ class DocWritersTest(Kept):
 
 
 class Faked(Folder):
-    """Its backend (backend.py's DocWriterApp) run against a fake Galaxia, which checks each call against its manifest:
-    its data folder that of a home of the test's (<home>/apps/docwriter/data), where an old dashboard.db may be."""
+    """Its backend (backend.py's `setup`) run against a fake Galaxia, which checks each call against its manifest: a home
+    of the test's (data.home), where an old dashboard.db may be, its data folder in it (<home>/apps/docwriter/data)."""
 
     def setUp(self):
         super().setUp()
@@ -286,8 +285,11 @@ class Faked(Folder):
         os.makedirs(self.data)
 
     def fake(self) -> FakeGalaxia:
-        f = FakeGalaxia(backend.DocWriterApp, folder=APP, data=self.data)
+        kept = {}
+        f = FakeGalaxia(lambda galaxia: kept.update(writers=backend.setup(galaxia)), folder=APP, data=self.data,
+                        home=self.home)
         self.addCleanup(f.close)
+        self.addCleanup(kept["writers"].close)                # as its program does after galaxia.run()
         return f
 
     @staticmethod
@@ -300,7 +302,6 @@ class BackendTest(Faked):
     def test_an_instance_is_a_docwriter_on_its_folder_its_agent_the_first_attached(self):
         f = self.fake()
         self.assertEqual(core.DB_PATH, os.path.join(self.data, "docwriter.db"))          # its own, in its data folder
-        self.assertEqual(core.CONFIG, os.path.join(self.home, "config.toml"))           # the home's
         i = f.open(self.root)
         self.assertEqual(i.title, "work")
         with self.assertRaises(Invalid) as refused:
@@ -332,6 +333,31 @@ class BackendTest(Faked):
         self.assertEqual(self.ask(f, i, "POST", "api/tabs", {"id": "draft.md"})[1]["order"], ["draft.md"])
         self.assertEqual(self.ask(f, i, "GET", "nothing")[0], 404)
         self.assertEqual(f.request(None, "GET", "dw").status, 404)                        # which DocWriter?
+        self.assertEqual(self.ask(f, i, "POST", "page/join", [1])[0], 400)               # not a JSON object
+        status, err = self.ask(f, i, "POST", "doc/update", {"conn": "p1", "tab": "draft.md", "update": "%%"})
+        self.assertEqual(status, 400)                                                     # not base64
+        self.assertIn("Error", err["error"])
+
+    def test_its_pages_go_with_their_panels(self):
+        """A page joins from a panel (its requests name it); the panel gone -- closed, reloaded, its page left -- its
+        pages are let go, and a page asking finds it is not known here (it joins again)."""
+        f = self.fake()
+        i = f.open(self.root)
+        one, two = f.panel_open(i), f.panel_open(i)
+        for conn, panel in (("p1", one), ("p2", two)):
+            self.assertEqual(f.request(i, "POST", "page/join", body={"conn": conn}, panel=panel).status, 200)
+        alive = lambda conn: self.ask(f, i, "POST", "page/alive", {"conn": conn})[1]["alive"]   # noqa: E731
+        self.assertEqual((alive("p1"), alive("p2")), (True, True))
+        f.panel_close(i, one)
+        self.assertEqual((alive("p1"), alive("p2")), (False, True))
+        self.assertEqual(self.ask(f, i, "POST", "doc/join", {"conn": "p1", "tab": "draft.md"})[0], 409)   # join first
+
+    def test_whether_a_pause_in_typing_wakes_the_agent_is_its_setting(self):
+        f = self.fake()
+        i = f.open(self.root)
+        self.assertFalse(self.ask(f, i, "GET", "dw")[1]["wake"])                          # not, by default
+        f.set_settings(wake=True)                                                         # the user's, on the Apps page
+        self.assertTrue(self.ask(f, i, "GET", "dw")[1]["wake"])
 
     def test_its_preview_page_and_a_previewed_file_are_served_from_disk(self):
         f = self.fake()
@@ -420,7 +446,7 @@ class AppTest(Hosted):
         d = self.dashboard()
         m = d.host.apps["docwriter"].manifest
         self.assertEqual((m.instances, m.access, m.agent.offered, list(m.backend.command)),
-                         ("many", "task", True, ["python", "-m", "galaxia_app.run", "backend:DocWriterApp"]))
+                         ("many", "task", True, ["python", "-m", "galaxia_docwriter.backend"]))
         self.assertEqual({t.name for t in m.tools}, {"edit_doc", "read_doc", "write_doc", "comment_doc",
                                                      "reply_to_comment", "list_threads"})
         self.assertTrue(all(t.handled_by == "panel" for t in m.tools))
@@ -437,6 +463,21 @@ class AppTest(Hosted):
         status, page = self.ask(d, i, "GET", "preview")
         self.assertEqual(status, 200)
         self.assertIn(b"DocWriter preview", page)
+
+    def test_its_setting_is_taken_from_the_home_s_config_the_first_time(self):
+        """`wake` was `[dashboard] docwriter_wake` of the home's config.toml before it was a setting: taken from there
+        the first time, its page told it (dw)."""
+        with open(os.path.join(self.home, "config.toml"), "w") as fh:
+            fh.write("[dashboard]\ndocwriter_wake = true\n")
+        d = self.dashboard()
+        i = d.open("docwriter", "g", self.root)
+        d.host.attach("g", i.id, "c1")
+        self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], True)
+        self.assertEqual(d.set_settings("docwriter", wake=False)["wake"], False)       # the user's, from then on
+        deadline = time.time() + 10                                                   # (its backend told meanwhile)
+        while self.ask(d, i, "GET", "dw")[1]["wake"] and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], False)
 
     def test_the_author_s_records_are_its_events_in_the_agent_s_channel_never_in_a_context(self):
         d = self.dashboard()
@@ -500,7 +541,7 @@ class ServedTest(Hosted):
         port = int(d.origin("docwriter").rsplit(":", 1)[1])
         status, page, _ = d.ask("GET", "/", port=port)
         self.assertEqual(status, 200)
-        self.assertIn(b"/_ag/galaxia.js", page)                                     # the panel kit, from Galaxia
+        self.assertIn(b"/_galaxia/galaxia.js", page)                                # the panel kit, from Galaxia
         status, cfg = self.ask(d, inst, "GET", "dw")                                 # its instance in the path
         self.assertEqual((status, cfg["root"]), (200, self.root))
         status, _, _ = d.ask("GET", f"/api/dw?gatherer=g&instance={inst.id}", port=port)   # or the query
@@ -551,9 +592,10 @@ class PanelTest(unittest.TestCase):
             with open(os.path.join(PANEL, page), encoding="utf-8") as fh:
                 loaded = self.ATTR.findall(fh.read())
             if page == "index.html":
-                self.assertIn("/_ag/galaxia.js", loaded)                   # the panel kit, from Galaxia
+                self.assertIn("/_galaxia/galaxia.js", loaded)              # the panel kit, from Galaxia
             for ref in loaded:
-                if ref.startswith("/_ag/"):
+                self.assertFalse(ref.startswith("/_ag/"), f"{page}: {ref}")   # the old paths: none
+                if ref.startswith("/_galaxia/"):
                     continue
                 self.assertTrue(os.path.isfile(os.path.join(PANEL, ref.lstrip("/"))), f"{page}: {ref}")
         self.assertTrue(os.path.isfile(os.path.join(PANEL, "pdfjs", "web", "viewer.html")))
@@ -610,7 +652,7 @@ class IsolationTest(unittest.TestCase):
     def test_only_galaxia_app(self):
         library = os.path.dirname(os.path.dirname(os.path.abspath(galaxia_app.__file__)))   # (as the dashboard runs it)
         said = subprocess.run(
-            [sys.executable, "-c", "import sys; sys.path.insert(0, '.'); import backend; "
+            [sys.executable, "-c", "import sys; sys.path.insert(0, '.'); import galaxia_docwriter.backend; "
              "print('\\n'.join(sorted(m for m in sys.modules if m.split('.')[0] in "
              "('application_layer', 'agent_layer', 'ag', 'harness_kit', 'home_kit', 'ag_apps', 'galaxia_app'))))"],
             cwd=APP, capture_output=True, text=True, check=True, env={**os.environ, "PYTHONPATH": library})

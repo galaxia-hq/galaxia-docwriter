@@ -1,8 +1,8 @@
 /**
  * DocWriter's per-tab Y.Doc registry (upstream src/lib/yjs-doc.ts), its documents shared through the app's backend
  * instead of DocWriter's Hocuspocus server: each tab's Y.Doc is linked (`Link`) to the backend's copy of it (core.py's
- * `Docs`) -- joined with a POST, the backend's updates coming in on the page's one stream (bus.ts), this page's going
- * out as POSTs -- and the backend holds the documents unread. What DocWriter's server did to a document's text, the
+ * `Docs`) -- joined by a request (doc/join: galaxia.request), the backend's updates coming in on the page's one stream
+ * (bus.ts), this page's going out as requests -- and the backend holds the documents unread. What DocWriter's server did to a document's text, the
  * page does here, with DocWriter's own code:
  *   - seeds a new document from its file (`seed`, sent to one page only);
  *   - folds a change of the file on disk into it (`external`, sent to one page only: applyExternalText);
@@ -12,8 +12,8 @@
 import * as Y from 'yjs';
 import { COMMENTS_MAP_NAME, SYSTEM_ORIGIN, USER_ORIGIN, type CommentsMap, seedYDoc, serializeYDoc } from '$lib/shared/ydoc-codec';
 import { applyExternalText } from '$lib/shared/proposals';
-import { base } from './base';
 import type { Bus } from './bus';
+import { galaxia } from './galaxia';
 
 let bus: Bus;
 /** The page's stream, which the documents' changes come on: set before any document is linked (main.ts). */
@@ -86,10 +86,7 @@ class Link {
 	private async join(): Promise<void> {
 		let v: any;
 		try {
-			const res = await fetch(`${base}/doc/join`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ tab: this.tabId, conn: this.conn }) });
-			v = await res.json();
-			if (!res.ok) throw new Error(v?.error ?? `HTTP ${res.status}`);
+			v = await galaxia().request('doc/join', { tab: this.tabId, conn: this.conn });
 		} catch (e) {
 			console.error(`DocWriter: ${this.tabId} not opened:`, e);
 			if (!this.gone) setTimeout(() => { if (!this.gone && bus.isOpen()) void this.join(); }, 2000);
@@ -122,9 +119,7 @@ class Link {
 		this.sending++;
 		this.emit('unsyncedChanges');
 		try {
-			const res = await fetch(`${base}/doc/update`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ tab: this.tabId, conn: this.conn, update: b64(update) }) });
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			await galaxia().request('doc/update', { tab: this.tabId, conn: this.conn, update: b64(update) });
 		} catch (e) {
 			this.out.unshift(update);                              // sent again with the next
 			setTimeout(() => void this.flush(), 1000);
@@ -145,8 +140,7 @@ class Link {
 		if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
 		if (!this.synced) return;
 		try {
-			await fetch(`${base}/doc/save`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ tab: this.tabId, conn: this.conn, text: serializeYDoc(this.ydoc) }) });
+			await galaxia().request('doc/save', { tab: this.tabId, conn: this.conn, text: serializeYDoc(this.ydoc) });
 		} catch (e) {
 			console.error(`DocWriter: saving ${this.tabId}:`, e);
 		}
@@ -158,8 +152,7 @@ class Link {
 		this.ydoc.off('update', this.onUpdate);
 		for (const off of this.offs.splice(0)) off();
 		this.handlers.clear();
-		void fetch(`${base}/doc/leave`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ tab: this.tabId, conn: this.conn }) }).catch(() => {});
+		galaxia().request('doc/leave', { tab: this.tabId, conn: this.conn }).catch(() => {});
 	}
 }
 

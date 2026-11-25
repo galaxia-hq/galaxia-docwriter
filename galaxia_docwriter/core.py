@@ -3,7 +3,7 @@ an agent edit the same draft, the agent's edits proposed beside the text until t
 this backend (src/ -> panel/), and what its own server did, done here or in the page. What it knows of Galaxia comes
 through backend.py (galaxia_app); this module knows nothing of it.
 
-    each DocWriter        an instance of the app (backend.py's DocWriterApp): its KEY is the instance's id, its folder
+    each DocWriter        an instance of the app (backend.py's `setup`): its KEY is the instance's id, its folder
                           the workspace; its actor an agent attached to it (the one the app's manifest offers to start
                           with it), given its tools, instructions and edit guard by Galaxia. Its open tabs, and what
                           its actor last saw, are its own (`kv`, scoped by its key); rules, settings and hooks are the
@@ -16,14 +16,15 @@ through backend.py (galaxia_app); this module knows nothing of it.
     its routes            `api`: files, tabs, settings, hooks (`<folder>/.docwriter/hooks.json`, as DocWriter keeps
                           them), previews, SyncTeX (`synctex`), and the live notices (`live`: a built preview changed)
     a page's stream       what concerns one page -- its documents' changes, the live notices -- told to the app's
-                          panels (panels.tell) addressed to that page (`to`), which ignore the rest
+                          panels (panels.tell) addressed to that page (`to`), which ignore the rest; a page is let
+                          go when it leaves, or when the panel it joined from goes (`let_go`)
     the agent's turn      the page's: it builds DocWriter's prompt and sends it to the attached agent through the panel
                           kit (agents.send: message_agents), and follows the turn there (agents.transcript: transcript)
     the agent's tools     the page's (DocWriter's own code, on its documents): Galaxia relays each call to a panel
     what the author does  `record`: the app's events in the agent's channel -- docwriter.proposal_resolved (accepted,
                           rejected or dismissed), .comment, .reply, .doc_settings -- records, never in a context
 
-Needs pycrdt (requirements.txt; `AVAILABLE`). SyncTeX by its own copy of Galaxia's (tex.py)."""
+Needs pycrdt (pyproject.toml; `AVAILABLE`). SyncTeX by its own copy of Galaxia's (tex.py)."""
 import base64
 import json
 import mimetypes
@@ -39,7 +40,7 @@ import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
-import tex
+from . import tex
 
 try:
     from pycrdt import Doc
@@ -49,14 +50,12 @@ except ImportError:                                 # the page says what to inst
     AVAILABLE = False
 
 DB_PATH = ""                # the app's own database (backend.py: in its data folder)
-CONFIG = ""                 # the home's config.toml (backend.py), for `[dashboard] docwriter_wake`
 TOOL_NAME = "docwriter_edit_doc"   # its edit tool, as agents are given it (the tool gateway's <app>_<tool>)
 KEY = re.compile(r"[0-9a-f]{16}")
 POLL = 0.5                  # seconds between looks at each open file, and each previewed one
 LINGER = 30.0               # seconds a document stays open after its last page goes
 PERSIST = 2.0               # seconds between writes of the documents changed to its database
 PREVIEW_KEEP = 3600.0       # seconds a previewed file is watched after it was last asked for
-PAGE_GONE = 30.0            # seconds a page not heard from is taken to be gone (it says it is there every 10)
 HOOK_TIMEOUT = 300          # seconds a hook's command may run
 HOOK_KEEP = 2000            # the last characters of a hook's output kept
 MAX_TEXT = 5_000_000        # the largest file read as text
@@ -99,18 +98,6 @@ def _db() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     return conn
-
-
-def wake() -> bool:
-    """Whether a pause in typing wakes the agent, as DocWriter's own does: the home's config.toml's
-    `[dashboard] docwriter_wake` (default: not -- each wake is a message the actor shows and answers)."""
-    try:
-        import tomllib
-        with open(CONFIG, "rb") as fh:
-            dashboard = tomllib.load(fh).get("dashboard")
-    except (OSError, ValueError):
-        return False
-    return bool(isinstance(dashboard, dict) and dashboard.get("docwriter_wake"))
 
 
 # ---- what is kept: per folder, per DocWriter ------------------------------------------------------------------
@@ -240,12 +227,12 @@ class _Sink:
 class _Page:
     """A DocWriter page (`DocWriters.join_page`): what concerns it -- its documents' updates and changes on disk (`doc`,
     each with its tab), the live notices (`live`) -- told to the app's panels addressed to it (`tell`), which the
-    others ignore. `seen`: when it last said it is there (a page gone without saying so is let go: `DocWriters.sweep`)."""
+    others ignore. `panel`: the panel it joined from (Galaxia's id of it), whose going lets it go (`DocWriters.let_go`);
+    `root`: its DocWriter's folder."""
 
-    def __init__(self, key: str, cid: str, tell: Callable[[dict], None]):
-        self.key, self.id, self.tell = key, cid, tell
+    def __init__(self, key: str, cid: str, tell: Callable[[dict], None], panel: Optional[str] = None, root: str = ""):
+        self.key, self.id, self.tell, self.panel, self.root = key, cid, tell, panel, root
         self.rooms: Dict[str, "Room"] = {}         # tab -> its document, while the page has it open
-        self.seen = time.time()
 
     def put(self, item) -> None:
         if item is not None:
@@ -507,8 +494,10 @@ def _stat(path: str) -> Optional[tuple]:
 class DocWriters:
     """Every DocWriter the app serves (module doc): its instances, by key, as Galaxia gives them (backend.py)."""
 
-    def __init__(self, tell: Callable[[str, dict], None], record: Callable[[str, str, dict], None]):
+    def __init__(self, tell: Callable[[str, dict], None], record: Callable[[str, str, dict], None],
+                 wake: Callable[[], bool] = lambda: False):
         self.tell, self._record = tell, record          # (key, message) to its panels; (key, type, payload) as events
+        self.wake = wake                                # whether a pause in typing wakes the agent (the app's setting)
         self.docs = Docs() if AVAILABLE else None
         self.live = Live()
         self.lock = threading.Lock()
@@ -545,7 +534,7 @@ class DocWriters:
     def config(self, key: str) -> dict:
         r = self.row(key)
         out = {"key": key, "root": r["root"], "gatherer": r["gatherer"], "channel": r["channel"], "harness": "",
-               "name": "DocWriter", "wake": wake()}
+               "name": "DocWriter", "wake": bool(self.wake())}
         if not r["channel"]:
             out["error"] = ("No actor works with this DocWriter: put one in its task (drop it on the DocWriter's row in "
                             "the list), or start a new DocWriter.")
@@ -577,59 +566,53 @@ class DocWriters:
 
     def _doc_path(self, key: str, tab: str) -> str:
         if self.docs is None:
-            raise DocWriterError("DocWriter needs pycrdt where its backend runs (its requirements.txt)", 503)
+            raise DocWriterError("DocWriter needs pycrdt where its backend runs (its pyproject.toml)", 503)
         root = self.row(key)["root"]
         return inside(root, tab_id(root, tab))
 
-    def join_page(self, key: str, cid: str) -> _Page:
-        """A page there (`_Page`), told what concerns it from now on; one coming back under the same id takes its old
-        place (its documents joined again: yjs-doc.ts). Said again every few seconds (`alive`): one not heard from in
-        PAGE_GONE is let go (`sweep`) -- its documents left, its notices no longer sent."""
+    def join_page(self, key: str, cid: str, panel: Optional[str] = None) -> _Page:
+        """A page there (`_Page`), from `panel` (Galaxia's id of the panel it is in), told what concerns it from now
+        on; one coming back under the same id takes its old place (its documents joined again: yjs-doc.ts). It is let
+        go -- its documents left, its notices no longer sent -- when it leaves (`leave_page`), or its panel goes
+        (`let_go`); it asks every few seconds whether it is still known here (`alive`), and joins again if not (this
+        backend started again meanwhile)."""
         root = self.row(key)["root"]
         if not cid:
             raise DocWriterError("no connection id")
-        page = _Page(key, cid, lambda m: self.tell(key, m))
+        page = _Page(key, cid, lambda m: self.tell(key, m), panel, root)
         with self.lock:
             old = self.pages.pop((key, cid), None)
             self.pages[(key, cid)] = page
         if old is not None:
-            self._let_go(old, root)
+            self._let_go(old)
         self.live.join(root, page)
         return page
 
     def alive(self, key: str, cid: str) -> bool:
-        """The page said it is still there: False if it was let go meanwhile (it joins again)."""
+        """Whether the page is known here: False if it was let go meanwhile, or never joined this backend (it joins
+        again)."""
         with self.lock:
-            page = self.pages.get((key, cid))
-        if page is None:
-            return False
-        page.seen = time.time()
-        return True
+            return (key, cid) in self.pages
 
     def leave_page(self, key: str, cid: str) -> None:
         with self.lock:
             page = self.pages.pop((key, cid), None)
         if page is not None:
-            self._let_go(page, self.row(key)["root"])
+            self._let_go(page)
 
-    def _let_go(self, page: _Page, root: str) -> None:
-        self.live.leave(root, page)
+    def _let_go(self, page: _Page) -> None:
+        self.live.leave(page.root, page)
         for room in list(page.rooms.values()):
             room.leave(page.id)
 
-    def sweep(self) -> None:
-        """Pages not heard from in PAGE_GONE let go: closed without saying so (a tab closed, the dashboard's page
-        reloaded)."""
-        now = time.time()
+    def let_go(self, key: str, panel: str) -> None:
+        """The pages DocWriter `key` had in `panel` let go: the panel is gone (closed, reloaded, its page left), whether
+        or not they said so."""
         with self.lock:
-            gone = [(k, p) for k, p in self.pages.items() if now - p.seen > PAGE_GONE]
-            for k, _ in gone:
-                del self.pages[k]
-        for (key, _), page in gone:
-            try:
-                self._let_go(page, self.row(key)["root"])
-            except DocWriterError:
-                pass
+            gone = [k for k, p in self.pages.items() if k[0] == key and p.panel == panel]
+            pages = [self.pages.pop(k) for k in gone]
+        for page in pages:
+            self._let_go(page)
 
     def _page(self, key: str, cid: str) -> _Page:
         with self.lock:

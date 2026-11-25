@@ -1,8 +1,9 @@
 # DocWriter (github.com/docwriter-org/docwriter, MIT): a writing app where the author and an agent edit the same draft,
 # the agent's edits proposed beside the text until the author accepts them. One per folder it is opened on, each with
 # an agent of its own (started with it), who alone is given its tools and instructions. Its backend is a process of its
-# own, written with galaxia_app (backend.py, core.py); its page is DocWriter's own, built against that backend and
-# Galaxia's panel kit (src/ -> panel/, tools.json, instructions.md: `npm ci && npm run build` in src/).
+# own, written with galaxia_app: a Python package, galaxia_docwriter/ (pyproject.toml); its page is DocWriter's own,
+# built against that backend and Galaxia's panel kit (src/ -> panel/, tools.json, instructions.md: `npm ci && npm run
+# build` in src/).
 name = "docwriter"
 label = "DocWriter"
 version = "1"
@@ -12,7 +13,7 @@ access = "task"
 instructions_file = "instructions.md"
 tools_file = "tools.json"
 mark = "mark.svg"
-galaxia = "1.1"
+galaxia = "1.2"
 
 [agent]
 offered = true
@@ -25,7 +26,7 @@ pattern = '<user_(?:message|feedback)[^>]*>\s*([\s\S]*?)(?:\s*</user_|$)'
 otherwise = "A DocWriter request"
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "backend:DocWriterApp"]
+command = ["python", "-m", "galaxia_docwriter.backend"]
 
 [panel]
 entry = "panel/index.html"
@@ -34,6 +35,16 @@ entry = "panel/index.html"
 message_agents = true
 transcript = true
 edit_guard = true
+
+# whether a pause in the author's typing wakes the agent, as DocWriter's own does -- kept in the home's config.toml
+# before it was a setting here (`[dashboard] docwriter_wake`), which it takes the first time
+[[settings]]
+name = "wake"
+label = "Wake the agent when I pause"
+type = "boolean"
+default = false
+from_config = "dashboard.docwriter_wake"
+description = "Whether a pause in your typing wakes DocWriter's agent to look at the draft, as DocWriter's own does. Each wake is a message the agent shows and answers."
 
 [[events]]
 name = "docwriter.proposal_resolved"

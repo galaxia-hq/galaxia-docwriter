@@ -6,7 +6,6 @@
 // the backend and every other page as any edit does.
 import { DOC_TOOLS } from '$lib/server/mcp-doc-tools';
 import { getYDocForTab, whenYDocReadyForTab, waitForTabSync, saveTab } from './yjs-doc';
-import { base } from './base';
 import { noteTabs } from './state';
 import type { Bus } from './bus';
 import { galaxia } from './galaxia';
@@ -31,7 +30,7 @@ async function run(name: string, args: Record<string, unknown>) {
 	const tool = (DOC_TOOLS as readonly any[]).find((t) => t.name === name);
 	if (!tool) return { content: [{ type: 'text', text: `No tool ${name}.` }], isError: true };
 	try {
-		noteTabs(await (await fetch(`${base}/api/tabs`)).json());
+		noteTabs(await galaxia().request('api/tabs'));
 		return await tool.handler(args);
 	} catch (e) {
 		return { content: [{ type: 'text', text: `${name} failed: ${(e as Error)?.message ?? e}` }], isError: true };

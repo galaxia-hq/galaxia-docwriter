@@ -1,0 +1,18 @@
+# DocWriter's backend as a Python package: its modules are galaxia_docwriter.*, its manifest's command names them
+# (`python -m galaxia_docwriter.backend`), and its tests import them by that name -- from this folder, or anywhere once
+# `pip install -e .` has installed it. galaxia_app is not a dependency here: Galaxia gives an app its own copy.
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "galaxia-docwriter"
+version = "1"
+description = "write with an agent that proposes its edits beside your text"
+requires-python = ">=3.11"
+dependencies = [
+    "pycrdt>=0.12",          # its documents, shared between its pages: Yjs's CRDT, kept unread (core.py)
+]
+
+[tool.setuptools]
+packages = ["galaxia_docwriter"]

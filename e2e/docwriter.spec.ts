@@ -1,7 +1,8 @@
 // DocWriter's own browser tests: its panel, on its own origin, connected to Galaxia by its panel kit (Galaxia.connect)
 // -- opened on a folder of the test's with the test home's Claude Code actor as its agent: drawn in the dashboard's
 // theme; its document typed in, and the change kept in its file; a change of that file on disk (an actor's, say) told
-// to the panel by its backend (panels.tell, which the panel takes with ui.onMessage) and folded into the document.
+// to the panel by its backend (panels.tell, which the panel takes with ui.onMessage) and folded into the document; its
+// page joined from its panel (galaxia.request names it) and let go as the panel closes (panels.on_close).
 // Galaxia's helpers (./galaxia: test with its checks, the test home and its actors) are linked in by
 // playwright.config.ts.
 import fs from "node:fs";
@@ -13,7 +14,14 @@ import type {
   Locator,
   Page,
 } from "@playwright/test";
-import { appOrigin, atEnd, caretAt, expect, test } from "./galaxia/test";
+import {
+  appOrigin,
+  atEnd,
+  caretAt,
+  closePanel,
+  expect,
+  test,
+} from "./galaxia/test";
 import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
 
 const DRAFT = "# Title\n\nBody.\n";
@@ -130,4 +138,30 @@ test("a change of its file on disk reaches the panel from its backend, and is fo
   fs.writeFileSync(draft, "# Title\n\nAn actor's change.\n"); // as an agent's own tools would
   await expect(paragraph(panel, "An actor's change.")).toHaveCount(1);
   await expect(paragraph(panel, "Body.")).toHaveCount(0);
+});
+
+test("its page joins from its panel, and is let go as the panel closes", async ({
+  page,
+}) => {
+  const { root } = folder();
+  const joined = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === "/api/page/join",
+  );
+  await page.route(/\/api\/page\/leave\?/, (r) => r.abort()); // its page says nothing as it goes
+  const { pane, instance } = await openDocWriter(page, root);
+  const join = await joined; // through the panel kit: its instance in the query, its panel named
+  expect(new URL(join.url()).searchParams.get("instance")).toBe(instance);
+  expect(await join.headerValue("x-galaxia-panel")).toBeTruthy();
+  const { conn } = join.postDataJSON() as { conn: string };
+  const alive = async () => {
+    const r = await page.request.post(
+      `${appOrigin("docwriter")}/api/w/${GATHERER}/${instance}/page/alive`,
+      { data: { conn }, headers: { Origin: appOrigin("docwriter") } },
+    );
+    return ((await r.json()) as { alive: boolean }).alive;
+  };
+  expect(await alive()).toBe(true);
+  await closePanel(page, pane);
+  await expect(pane).toHaveCount(0);
+  await expect.poll(alive).toBe(false); // its panel gone: its page let go, whether or not it said so
 });
