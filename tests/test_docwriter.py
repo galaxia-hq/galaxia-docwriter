@@ -19,7 +19,6 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest import mock
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -444,7 +443,7 @@ class Hosted(HomeBase):
 class AppTest(Hosted):
     def test_an_instance_is_a_docwriter_on_its_folder_its_agent_attached(self):
         d = self.dashboard()
-        m = d.host.apps["docwriter"].manifest
+        m = load(APP)                                                         # its manifest, as the dashboard reads it
         self.assertEqual((m.instances, m.access, m.agent.offered, list(m.backend.command)),
                          ("many", "task", True, ["python", "-m", "galaxia_docwriter.backend"]))
         self.assertEqual({t.name for t in m.tools}, {"edit_doc", "read_doc", "write_doc", "comment_doc",
@@ -453,7 +452,7 @@ class AppTest(Hosted):
         i = d.open("docwriter", "g", self.root)
         self.assertEqual(i.title, "work")
         self.assertNotEqual(d.open("docwriter", "g", self.root).id, i.id)     # many: another, the same folder
-        d.host.attach("g", i.id, "c1")
+        self.assertTrue(d.in_task(i, "c1"))
         status, cfg = self.ask(d, i, "GET", "dw")
         self.assertEqual((status, cfg["root"], cfg["channel"], cfg["gatherer"]), (200, self.root, "c1", "g"))
         self.assertEqual(self.ask(d, i, "POST", "page/join", {"conn": "p1"})[0], 200)
@@ -471,7 +470,7 @@ class AppTest(Hosted):
             fh.write("[dashboard]\ndocwriter_wake = true\n")
         d = self.dashboard()
         i = d.open("docwriter", "g", self.root)
-        d.host.attach("g", i.id, "c1")
+        self.assertTrue(d.in_task(i, "c1"))
         self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], True)
         self.assertEqual(d.set_settings("docwriter", wake=False)["wake"], False)       # the user's, from then on
         deadline = time.time() + 10                                                   # (its backend told meanwhile)
@@ -482,10 +481,9 @@ class AppTest(Hosted):
     def test_the_author_s_records_are_its_events_in_the_agent_s_channel_never_in_a_context(self):
         d = self.dashboard()
         i = d.open("docwriter", "g", self.root)
-        d.host.attach("g", i.id, "c1")
+        self.assertTrue(d.in_task(i, "c1"))
         self.ask(d, i, "POST", "record", {"type": "comment", "payload": {"file": "draft.md", "text": "why?"}})
-        d.host.flush()
-        got = d.host.read("docwriter", i, ["docwriter.comment"])
+        got = d.events("docwriter", i, ["docwriter.comment"])                # (its records written first)
         self.assertEqual([(e["properties"]["channel"], e["payload"]["text"], e["payload"]["via"]) for e in got],
                          [("c1", "why?", "docwriter")])
         self.assertEqual({e.name for e in load(APP).events},            # its own types, records: none a context
@@ -494,12 +492,12 @@ class AppTest(Hosted):
     def test_its_guard_refuses_an_attached_agent_s_own_edit_of_an_open_document(self):
         d = self.dashboard()
         i = d.open("docwriter", "g", self.root)
-        d.host.attach("g", i.id, "c1")
+        self.assertTrue(d.in_task(i, "c1"))
         self.ask(d, i, "POST", "api/tabs", {"id": "draft.md"})
-        why = d.host.guard("g", "c1", os.path.join(self.root, "draft.md"))
+        why = d.guard("g", "c1", os.path.join(self.root, "draft.md"))
         self.assertIn("docwriter_edit_doc", why)
-        self.assertIsNone(d.host.guard("g", "c2", os.path.join(self.root, "draft.md")))   # not attached: not its
-        self.assertIsNone(d.host.guard("g", "c1", os.path.join(self.root, "notes.md")))
+        self.assertIsNone(d.guard("g", "c2", os.path.join(self.root, "draft.md")))   # not attached: not its
+        self.assertIsNone(d.guard("g", "c1", os.path.join(self.root, "notes.md")))
 
     def test_an_older_docwriter_s_actor_is_adopted_and_what_it_kept_copied_once(self):
         key = "12" * 8
@@ -511,9 +509,12 @@ class AppTest(Hosted):
         conn.commit()
         conn.close()
         d = self.dashboard()                              # its backend started anew: the old database read once
-        i = d.host.adopt("docwriter", "g", key, self.root, "c1")
-        self.assertEqual((i.id, i.folder, d.host.agents_of(i)), (key, self.root, ["c1"]))
-        self.assertEqual(d.host.adopt("docwriter", "g", key, self.root, "c1").id, key)          # once
+        mine = {"session_id": "c1", "gatherer": "g", "cwd": self.root, "role": json.dumps({"docwriter": key})}
+        d.adopt_actors([mine])                            # its actor from before, as the dashboard adopts it
+        (i,) = d.instances("g", "docwriter")
+        self.assertEqual((i.id, i.folder, d.agents_of(i)), (key, self.root, ["c1"]))
+        d.adopt_actors([mine])
+        self.assertEqual([x.id for x in d.instances("g", "docwriter")], [key])                 # once
         status, tabs = self.ask(d, i, "GET", "api/tabs")
         self.assertEqual((status, tabs["order"]), (200, ["draft.md"]))      # what it kept, here now
         own = sqlite3.connect(os.path.join(self.data_folder("docwriter"), "docwriter.db"))
@@ -522,11 +523,9 @@ class AppTest(Hosted):
                               .fetchone())
         finally:
             own.close()
-        rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.root, "role": json.dumps({"docwriter": key})},
-                {"session_id": "c9", "gatherer": "g", "cwd": self.root, "role": json.dumps({"browser": "34" * 8})}]
-        with mock.patch.object(d.host, "adopt", wraps=d.host.adopt) as adopted:
-            d.adopt_actors(rows)
-        self.assertEqual([c.args[:3] for c in adopted.call_args_list], [("docwriter", "g", key)])   # its own app's
+        rows = [mine, {"session_id": "c9", "gatherer": "g", "cwd": self.root, "role": json.dumps({"browser": "34" * 8})}]
+        d.adopt_actors(rows)
+        self.assertEqual([(x.app, x.id) for x in d.instances("g")], [("docwriter", key)])   # its own app's alone
 
 
 class ServedTest(Hosted):
