@@ -93,4 +93,4 @@ for (const f of fs.readdirSync(OUT, { recursive: true })) {
   const s = fs.statSync(path.join(OUT, f));
   if (s.isFile()) size += s.size;
 }
-console.log(`ag_apps/docwriter/panel: ${(size / 1024 / 1024).toFixed(1)} MB, ${bundled.size} packages`);
+console.log(`panel: ${(size / 1024 / 1024).toFixed(1)} MB, ${bundled.size} packages`);

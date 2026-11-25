@@ -1,4 +1,4 @@
-// Builds DocWriter's page (upstream/, its git submodule) into the DocWriter app's panel (ag_apps/docwriter/panel/), the parts of it
+// Builds DocWriter's page (upstream/, its git submodule) into the DocWriter app's panel (panel/), the parts of it
 // that talk to DocWriter's own server swapped for src/'s, which talk to the dashboard's: the aliases below. The
 // page is served at the app's origin's root, so it is built with absolute paths (its preview page is served deeper).
 import fs from "node:fs";

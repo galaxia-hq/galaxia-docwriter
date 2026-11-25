@@ -1,9 +1,14 @@
-# pdf.js's own build/, part of the built panel (panel/pdfjs/: src/build.mjs): kept
-!/panel/pdfjs/build/
-# its browser tests' (e2e/, package.json): what npm and Playwright make, and the link to Galaxia's helpers
+# what pnpm and Playwright make, and the link to Galaxia's Playwright helpers its config makes (playwright.config.ts)
 node_modules
 test-results/
 playwright-report/
 e2e/galaxia
-# its backend's package, installed in place (pip install -e .)
+# its Python package installed in place (pip install -e .), Python's caches, a venv
 *.egg-info/
+__pycache__/
+*.pyc
+.venv/
+/build/
+/dist/
+# pdf.js's own build/, part of the built panel (panel/pdfjs/: src/build.mjs): kept
+!/panel/pdfjs/build/
