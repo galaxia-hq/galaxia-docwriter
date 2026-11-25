@@ -502,7 +502,6 @@ class AppTest(Hosted):
         self.assertIsNone(d.host.guard("g", "c1", os.path.join(self.root, "notes.md")))
 
     def test_an_older_docwriter_s_actor_is_adopted_and_what_it_kept_copied_once(self):
-        from application_layer.dashboard import app_agents
         key = "12" * 8
         conn = sqlite3.connect(os.path.join(self.home, "dashboard.db"))          # the dashboard's own, from before
         conn.executescript("""CREATE TABLE docwriter_docs (path TEXT PRIMARY KEY, state BLOB NOT NULL, disk TEXT, at REAL NOT NULL);
@@ -517,7 +516,7 @@ class AppTest(Hosted):
         self.assertEqual(d.host.adopt("docwriter", "g", key, self.root, "c1").id, key)          # once
         status, tabs = self.ask(d, i, "GET", "api/tabs")
         self.assertEqual((status, tabs["order"]), (200, ["draft.md"]))      # what it kept, here now
-        own = sqlite3.connect(os.path.join(self.home, "apps", "docwriter", "data", "docwriter.db"))
+        own = sqlite3.connect(os.path.join(self.data_folder("docwriter"), "docwriter.db"))
         try:                                                                 # the old tool list: not copied
             self.assertIsNone(own.execute("SELECT value FROM docwriter_kv WHERE scope = '*' AND name = 'tools'")
                               .fetchone())
@@ -526,7 +525,7 @@ class AppTest(Hosted):
         rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.root, "role": json.dumps({"docwriter": key})},
                 {"session_id": "c9", "gatherer": "g", "cwd": self.root, "role": json.dumps({"browser": "34" * 8})}]
         with mock.patch.object(d.host, "adopt", wraps=d.host.adopt) as adopted:
-            app_agents.adopt_all(type("Agents", (), {"sessions": lambda self: rows})(), d.host)
+            d.adopt_actors(rows)
         self.assertEqual([c.args[:3] for c in adopted.call_args_list], [("docwriter", "g", key)])   # its own app's
 
 
@@ -654,7 +653,7 @@ class IsolationTest(unittest.TestCase):
         said = subprocess.run(
             [sys.executable, "-c", "import sys; sys.path.insert(0, '.'); import galaxia_docwriter.backend; "
              "print('\\n'.join(sorted(m for m in sys.modules if m.split('.')[0] in "
-             "('application_layer', 'agent_layer', 'ag', 'harness_kit', 'home_kit', 'ag_apps', 'galaxia_app'))))"],
+             "('application_layer', 'agent_layer', 'ag', 'harness_kit', 'home_kit', 'galaxia_app'))))"],
             cwd=APP, capture_output=True, text=True, check=True, env={**os.environ, "PYTHONPATH": library})
         tops = {m.split(".")[0] for m in said.stdout.split()}
         self.assertEqual(tops, {"galaxia_app"})
