@@ -1,5 +1,6 @@
-// DocWriter's page in the dashboard: this DocWriter's settings read (which folder, which actor), the page's server
-// routes answered (backend.ts), the agent's tool calls taken (tools.ts), and DocWriter's own page mounted.
+// DocWriter's page in the dashboard: connected to Galaxia (its panel kit: galaxia.ts), this DocWriter's settings read
+// (which folder, which actor), the page's server routes answered (backend.ts), the agent's tool calls taken
+// (tools.ts), and DocWriter's own page mounted.
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
@@ -17,13 +18,12 @@ import { serveTools } from './tools';
 import { makeBus, installLive } from './bus';
 import { useBus } from './yjs-doc';
 import App from './App.svelte';
-import { onTheme, wireActor } from './actor';
-import { connectAg } from './ag';
+import { onTheme } from './actor';
+import { connectGalaxia } from './galaxia';
 import { selectedTheme } from '$lib/stores';
 import { themes, applyTheme } from '$lib/themes';
 
-await connectAg();                                // the dashboard around this frame (app_kit's SDK), first
-wireActor();
+await connectGalaxia();                           // Galaxia around this frame (its panel kit), first
 await loadConfig();
 setRoot(config.root);
 (globalThis as { __dwWake?: boolean }).__dwWake = config.wake;   // a pause in typing wakes the agent (vite.config.mjs)

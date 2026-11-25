@@ -1,15 +1,15 @@
 // What concerns this page, from the app's backend (core.py's `_Page`): its documents' changes (`doc`, each with its
-// tab), the live notices (`live`: a built preview changed) -- the backend's messages to its panels (the SDK's
-// onMessage), each addressed to one page (`to`: this page's `conn`), the others' ignored. The page joins (page/join),
-// says it is still there every ALIVE ms (page/alive) -- let go meanwhile, it joins again, its documents with it
-// (`down`, then `open`: yjs-doc.ts) -- and leaves as it goes (page/leave). The agent's tool calls come through the
-// SDK too (tools.ts).
+// tab), the live notices (`live`: a built preview changed) -- the backend's messages to its panels (panels.tell, which
+// the panel kit's ui.onMessage gives: galaxia.ts), each addressed to one page (`to`: this page's `conn`), the others'
+// ignored. The page joins (page/join), says it is still there every ALIVE ms (page/alive) -- let go meanwhile, it joins
+// again, its documents with it (`down`, then `open`: yjs-doc.ts) -- and leaves as it goes (page/leave). The agent's
+// tool calls come through the panel kit too (tools.ts).
 //
 // DocWriter's own page asks for the live notices with `new EventSource('/api/live')` (in its page, its preview
 // button, its preview page): those get a stand-in fed from this bus (`installLive`) -- the preview page, in a frame
 // of this one or a window it opened, from this page's.
 import { base } from './base';
-import { ag } from './ag';
+import { onMessage } from './galaxia';
 
 type Handler = (value: any) => void;
 export interface Bus {
@@ -36,7 +36,7 @@ export function makeBus(): Bus {
 		open = true;
 		emit('open', null);
 	};
-	ag().onMessage((m) => { if (m && m.to === conn && typeof m.name === 'string') emit(m.name, m.value); });
+	onMessage((m) => { if (m && m.to === conn && typeof m.name === 'string') emit(m.name, m.value); });
 	void join();
 	setInterval(async () => {
 		let alive = false;

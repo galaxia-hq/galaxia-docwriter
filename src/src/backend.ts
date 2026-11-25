@@ -1,8 +1,8 @@
-// What DocWriter's page asks its server for, answered: by the dashboard, under this DocWriter's base (most of it:
-// files, tabs, settings, hooks, previews -- ag_dashboard/docwriter.py), or here, by the page itself, where
-// upstream's server did its work on a document (now this page's own copy) or ran the agent:
+// What DocWriter's page asks its server for, answered: by the app's backend, under this DocWriter's base (most of it:
+// files, tabs, settings, hooks, previews -- backend.py and core.py), or here, by the page itself, where upstream's
+// server did its work on a document (now this page's own copy) or ran the agent:
 //   POST /api/document?tab=   accept, reject, dismiss a proposal's thread (upstream's ws-server.ts, resolveTabThread
-//                             and the rest), told to the gatherer as an event of the dashboard's
+//                             and the rest), told to the gatherer as an event of the app's
 //   POST /api/comments        a new thread on a passage, or a reply on one (upstream's routes/api/comments)
 //   POST /api/render          the agent's turn: render.ts
 //   POST /api/ask-user-reply  an answer to what the actor asks: render.ts
@@ -33,7 +33,8 @@ async function docFor(tabId: string): Promise<Y.Doc> {
 	return doc;
 }
 
-/** What the reader decided, kept in the gatherer as the dashboard's own event in the actor's channel. */
+/** What the reader decided, kept in the gatherer as the app's own event in the actor's channel (its backend's
+ * `record`). */
 function record(type: string, payload: Record<string, unknown>): void {
 	void realFetch(`${base}/record`, { method: 'POST', headers: json, body: JSON.stringify({ type, payload }) })
 		.catch((e) => console.error('DocWriter: not recorded:', e));

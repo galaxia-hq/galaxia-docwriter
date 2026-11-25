@@ -12,14 +12,13 @@ const lib = path.join(upstream, "lib");
 
 // DocWriter's page asks its server at absolute paths ('/api/...', '/preview?...', '/pdfjs/...'); here each DocWriter
 // is an instance of the app, its requests to the app's backend under /api/w/<gatherer>/<instance> on the app's origin
-// (__dwBase, set by index.html), and pdf.js the dashboard's shared copy at /_ag/lib/pdfjs/: rewritten so in the code
-// of upstream's that the page runs.
+// (__dwBase, set by index.html): rewritten so in the code of upstream's that the page runs. pdf.js's viewer stays at
+// /pdfjs/: the panel's own copy (panel/pdfjs/, from fetch.mjs), served with the rest of its files.
 const ABSOLUTE = /(api\/|preview\?)/.source;
 function rebase(code) {
   return code
     .replace(new RegExp("`/" + ABSOLUTE, "g"), "`${globalThis.__dwBase}/$1")
-    .replace(new RegExp("(['\"])/" + ABSOLUTE, "g"), "globalThis.__dwBase + $1/$2")
-    .replace(/(['"`])\/pdfjs\//g, "$1/_ag/lib/pdfjs/");   // the shared pdf.js, on the panel's own origin
+    .replace(new RegExp("(['\"])/" + ABSOLUTE, "g"), "globalThis.__dwBase + $1/$2");
 }
 // DocWriter's server modules the page runs (its document tools, a critique pass's message): the Node modules and
 // server state they import, stood in for by src/server/'s.
@@ -88,14 +87,14 @@ const rebased = {
     if (!id.startsWith(upstream) || id.includes("/lib/server/") || !/\.(ts|svelte)$/.test(id)) return null;
     if (id.endsWith(".ts")) return { code: rebase(code), map: null };
     return { map: null, code: code.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g, (_, open, body, close) => open + rebase(body) + close)
-      .replace(new RegExp("`/" + ABSOLUTE, "g"), "`${globalThis.__dwBase}/$1").replace(/(['"`])\/pdfjs\//g, "$1/_ag/lib/pdfjs/") };
+      .replace(new RegExp("`/" + ABSOLUTE, "g"), "`${globalThis.__dwBase}/$1") };
   },
 };
-// the app's panel (ag_apps/docwriter/), served on its own origin; pdf.js is the dashboard's shared copy, which every
-// app's panel loads from its own origin at /_ag/lib/pdfjs/ (application_layer/dashboard/libs.py)
+// the app's panel (panel/, beside src/), served on its own origin -- pdf.js's viewer in it, at panel/pdfjs/ (build.mjs)
+// -- and the app's folder, where its instructions and tools go: nothing outside the app's own folder is written
 export const OUT = path.resolve(here, "../panel");
 export const APP = path.resolve(here, "..");
-export const PDFJS_OUT = path.resolve(here, "../../../application_layer/dashboard/vendor/pdfjs");
+export const PDFJS_OUT = path.join(OUT, "pdfjs");
 
 export default defineConfig({
   root: here,

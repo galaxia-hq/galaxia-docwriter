@@ -1,14 +1,18 @@
-"""DocWriter's backend (app.toml): its instances, its page's requests, its records, its guard on the agent's own edits
--- the app's side of what core.py does (module doc there).
+"""DocWriter's backend (app.toml), a process of its own written with galaxia_app: its instances, its page's requests,
+its records, its guard on the agent's own edits -- the app's side of what core.py does (module doc there). It imports
+nothing of Galaxia but galaxia_app.
 
-    DocWriterApp   the App the host runs: an instance is a DocWriter (its key the instance's id, its folder the
-                   workspace); a request of its page (its panel, on the app's own origin) answered by core.py's
-                   DocWriters; the author's records inserted as the app's events, in the agent's channel; an edit of
-                   a file open in it, by the agent's own tools, refused (`guard`: the host's edit_guard)
+    DocWriterApp   the App `python -m galaxia_app.run backend:DocWriterApp` runs: an instance is a DocWriter (its key
+                   the instance's id, its folder the workspace), kept as a handler first sees it (`_known`) -- opened,
+                   or open already when the backend started (instances.list); a request of its page (its panel, on the
+                   app's own origin) answered by core.py's DocWriters; what concerns one page told to its panels
+                   (panels.tell), and who is attached told them as an agent is attached or detached ({"agents":
+                   [...]}); the author's records inserted as the app's events, in the agent's channel; an edit of a file
+                   open in it, by the agent's own tools, refused (edits.guard)
 
 What it keeps is in its own database, in its data folder (docwriter.db): the documents' state and what each DocWriter
-and folder keeps. A home that had DocWriter in its dashboard has those in dashboard.db: copied here once, the first time
-(`_import`), and left there.
+and folder keeps. A home that had DocWriter in its dashboard has those in dashboard.db (in the home, three folders above
+the data folder, <home>/apps/docwriter/data): copied here once, the first time (`_import`), and left there.
 
 Its page's requests (core.py's routes, under /api/w/<gatherer>/<instance>/ on its origin):
 
@@ -18,7 +22,8 @@ Its page's requests (core.py's routes, under /api/w/<gatherer>/<instance>/ on it
     POST doc/join|leave|update|save {conn, tab, ...}   a document shared with the other pages
     POST record {type, payload}                         what the author did: a record
     POST fs {op, ...}        its server code's file calls
-    GET  api/preview?path    a file it previews; GET|POST|PUT|DELETE api/<route>: DocWriter's own /api
+    GET  api/preview?path    a file it previews, served from disk (Response.file_at: ranges and all)
+    GET|POST|PUT|DELETE api/<route>                     DocWriter's own /api
     GET  preview?...         its preview page (panel/preview.html)
 """
 
@@ -27,11 +32,11 @@ import json
 import os
 import sqlite3
 import threading
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from application_layer.app_kit import App, AppError, Caller, Host, Instance, Response
+from galaxia_app import App, GalaxiaError, Invalid, Response
 
-from . import core
+import core
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PANEL = os.path.join(HERE, "panel")
@@ -40,80 +45,115 @@ IMPORTED = "imported:dashboard.db"
 
 
 class DocWriterApp(App):
-    def start(self, host: Host) -> None:
-        self.host = host
-        data = host.folder()
+    def start(self, galaxia) -> None:
+        super().start(galaxia)
+        self.lock = threading.Lock()
+        self.here: Dict[str, Any] = {}             # key -> galaxia.at(its instance), as a handler last saw it
+        self.stopped = threading.Event()
+        data = galaxia.data.folder()
         core.DB_PATH = os.path.join(data, "docwriter.db")
         home = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(data))))   # <home>/apps/<app>/data
         core.CONFIG = os.path.join(home, "config.toml")
         _import(os.path.join(home, "dashboard.db"))
-        self.lock = threading.Lock()
-        self.by_key: Dict[str, Instance] = {}
         self.dw = core.DocWriters(self._tell, self._record)
-        for i in host.instances():
-            self._keep(i)
-        self.stopped = threading.Event()
-        threading.Thread(target=self._sweep, name="ag-docwriter-sweep", daemon=True).start()
+        galaxia.instances.on_open(self.opened)
+        galaxia.instances.on_close(self.closed)
+        galaxia.agents.on_attached(self.attached)
+        galaxia.agents.on_detached(self.detached)
+        galaxia.edits.guard(self.guard)
+        galaxia.requests.handle(self.request)
+        for d in galaxia.instances.list():           # those open already (the backend started again): known at once
+            try:
+                self._known(galaxia.at(d))
+            except GalaxiaError:                    # closed meanwhile
+                pass
+        threading.Thread(target=self._sweep, name="docwriter-sweep", daemon=True).start()
 
     def stop(self) -> None:
-        self.stopped.set()
-        self.dw.close()
+        if hasattr(self, "dw"):
+            self.stopped.set()
+            self.dw.close()
 
     # -- instances and agents
 
-    def _keep(self, instance: Instance, known: bool = True) -> None:
-        """An instance kept: its agent the first attached to it, for one the host has already (not one it is opening)."""
+    def _known(self, here, channels: Optional[List[str]] = None) -> None:
+        """The instance `here` is bound to, kept: its agent the first attached to it (`channels`, as known; None:
+        asked). Once; seen again, the object bound to it kept as it is now (its group, should it have moved)."""
+        key = here.instance.id
         with self.lock:
-            self.by_key[instance.id] = instance
-        channels = self.host.attached(instance) if known else []
-        self.dw.keep(instance.id, instance.folder or "", instance.gatherer, channels[0] if channels else "")
+            if key in self.here:
+                self.here[key] = here
+                return
+        if channels is None:
+            try:
+                channels = [str(c) for c in here.agents.attached()]
+            except GalaxiaError:
+                channels = []
+        with self.lock:
+            if key in self.here:
+                return
+            self.here[key] = here
+            self.dw.keep(key, here.instance.folder or "", here.instance.gatherer, channels[0] if channels else "")
 
-    def open(self, instance: Instance, args: dict) -> Instance:
+    def opened(self, here, args: dict) -> dict:
         if not core.AVAILABLE:
-            raise AppError("DocWriter needs pycrdt where the dashboard runs: pip install pycrdt, then restart it", 503)
-        folder = instance.folder or ""
+            raise GalaxiaError("DocWriter needs pycrdt where its backend runs (its requirements.txt): pip install "
+                               "pycrdt, then restart it", "unavailable")
+        folder = here.instance.folder or ""
         if not os.path.isdir(folder):
-            raise AppError(f"no directory {folder or '(none)'}: DocWriter works in a folder")
-        self._keep(instance, known=False)
-        return Instance(id=instance.id, app=instance.app, gatherer=instance.gatherer, folder=instance.folder,
-                        title=os.path.basename(folder.rstrip("/")) or folder, data=dict(instance.data))
+            raise Invalid(f"no directory {folder or '(none)'}: DocWriter works in a folder")
+        self._known(here, [])                        # new (or adopted): its agents attached after
+        return {"title": os.path.basename(folder.rstrip("/")) or folder}
 
-    def close(self, instance: Instance) -> None:
+    def closed(self, here) -> None:
         with self.lock:
-            self.by_key.pop(instance.id, None)
+            self.here.pop(here.instance.id, None)
 
-    def attached(self, instance: Instance, channel: str) -> None:
-        with self.lock:
-            known = instance.id in self.by_key
-        if not known:
-            self._keep(instance)
-        self.dw.attach(instance.id, channel)
+    def attached(self, here, channel: str) -> None:
+        self._known(here)
+        self.dw.attach(here.instance.id, channel)
+        self._agents(here)
 
-    def guard(self, instance: Instance, path: str, caller: Caller) -> Optional[str]:
+    def detached(self, here, channel: str) -> None:
+        self._agents(here)
+
+    def _agents(self, here) -> None:
+        """Its panels told who is attached now: the page's agent is the first of them (src/src/galaxia.ts)."""
         try:
-            return self.dw.guard(instance.id, path)
+            here.panels.tell({"agents": [str(c) for c in here.agents.attached()]})
+        except GalaxiaError:
+            pass
+
+    def guard(self, here, path: str, caller) -> Optional[str]:
+        self._known(here)
+        try:
+            return self.dw.guard(here.instance.id, path)
         except core.DocWriterError:
             return None
 
     # -- what it tells its panels, and records
 
-    def _instance(self, key: str) -> Optional[Instance]:
+    def _here(self, key: str):
         with self.lock:
-            return self.by_key.get(key)
+            return self.here.get(key)
 
     def _tell(self, key: str, message: dict) -> None:
-        i = self._instance(key)
-        if i is not None:
-            self.host.tell_panel(i, message)
+        here = self._here(key)
+        if here is None:
+            return
+        try:
+            here.panels.tell(message)
+        except GalaxiaError:                        # its instance closed meanwhile, or Galaxia gone
+            pass
 
     def _record(self, key: str, kind: str, payload: dict) -> None:
-        i = self._instance(key)
-        if i is None:
+        here = self._here(key)
+        if here is None:
             return
         channel = self.dw.row(key).get("channel") or None
-        if channel and channel not in self.host.attached(i):
+        if channel and channel not in here.agents.attached():
             channel = None
-        self.host.insert(i, [{"type": f"docwriter.{kind}", "payload": payload}], channel=channel)
+        here.events.insert([{"type": f"docwriter.{kind}", "payload": payload}], channel)
 
     def _sweep(self) -> None:
         while not self.stopped.wait(SWEEP):
@@ -124,19 +164,20 @@ class DocWriterApp(App):
 
     # -- its page's requests
 
-    def request(self, instance: Optional[Instance], method: str, path: str, query: Dict[str, str],
-                body: bytes) -> Response:
-        if instance is None:
+    def request(self, here, req) -> Response:
+        if here is None:
             return _error(404, "which DocWriter? (its gatherer and instance)")
-        key = instance.id
-        if key not in self.by_key:
-            self._keep(instance)
+        self._known(here)
+        key, method, path, query, body = here.instance.id, req.method, req.path, req.query, req.body
         try:
             if path == "preview" and method == "GET":
-                return _file(os.path.join(PANEL, "preview.html"))
+                page = os.path.join(PANEL, "preview.html")
+                if not os.path.isfile(page):
+                    return _error(404, "DocWriter's page is not built here")
+                return Response.file_at(page, "text/html; charset=utf-8")
             if path == "api/preview" and method == "GET":
-                got, kind = self.dw.preview(key, query.get("path", ""))
-                return Response(200, got, {"content-type": kind, "x-content-type-options": "nosniff"})
+                full, kind = self.dw.preview(key, query.get("path", ""))
+                return Response.file_at(full, kind, headers={"x-content-type-options": "nosniff"})
             if path.startswith("api/"):
                 status, value = self.dw.api(key, method, path[len("api/"):], query,
                                             _json(body) if method != "GET" else None)
@@ -194,14 +235,6 @@ def _json(body: bytes):
 
 def _error(status: int, text: str) -> Response:
     return Response.json({"error": text}, status)
-
-
-def _file(path: str) -> Response:
-    try:
-        with open(path, "rb") as fh:
-            return Response(200, fh.read(), {"content-type": "text/html; charset=utf-8"})
-    except OSError:
-        return _error(404, "DocWriter's page is not built here")
 
 
 def _import(old: str) -> None:

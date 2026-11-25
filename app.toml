@@ -1,7 +1,8 @@
 # DocWriter (github.com/docwriter-org/docwriter, MIT): a writing app where the author and an agent edit the same draft,
 # the agent's edits proposed beside the text until the author accepts them. One per folder it is opened on, each with
-# an agent of its own (started with it), who alone is given its tools and instructions. Its page is DocWriter's own,
-# built against this app's backend (ag_apps/docwriter/src -> panel/, tools.json, instructions.md).
+# an agent of its own (started with it), who alone is given its tools and instructions. Its backend is a process of its
+# own, written with galaxia_app (backend.py, core.py); its page is DocWriter's own, built against that backend and
+# Galaxia's panel kit (src/ -> panel/, tools.json, instructions.md: `npm ci && npm run build` in src/).
 name = "docwriter"
 label = "DocWriter"
 version = "1"
@@ -11,6 +12,7 @@ access = "task"
 instructions_file = "instructions.md"
 tools_file = "tools.json"
 mark = "mark.svg"
+galaxia = "1.1"
 
 [agent]
 offered = true
@@ -23,7 +25,7 @@ pattern = '<user_(?:message|feedback)[^>]*>\s*([\s\S]*?)(?:\s*</user_|$)'
 otherwise = "A DocWriter request"
 
 [backend]
-python = "backend:DocWriterApp"
+command = ["python", "-m", "galaxia_app.run", "backend:DocWriterApp"]
 
 [panel]
 entry = "panel/index.html"

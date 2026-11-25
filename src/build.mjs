@@ -1,8 +1,8 @@
-// Builds DocWriter's page into the DocWriter app's panel, ag_apps/docwriter/panel/ (vite.config.mjs), with its
+// Builds DocWriter's page into the DocWriter app's panel, panel/ beside this folder (vite.config.mjs), with its
 // instructions and its tools beside the app's manifest (instructions.md, tools.json); puts pdf.js's viewer in the
-// dashboard's shared copy, application_layer/dashboard/vendor/pdfjs/ (from fetch.mjs; application_layer/dashboard/libs.py serves it to the Editor
-// and to every app's panel); and writes the licenses of what is in them: panel/LICENSE (DocWriter's, and every
-// package bundled), pdfjs/LICENSE (pdf.js's). Run: npm ci && npm run build (here, in ag_apps/docwriter/src).
+// panel, at panel/pdfjs/ (from fetch.mjs: the page loads it at /pdfjs/, as DocWriter's own server serves it); and
+// writes the licenses of what is in them: panel/LICENSE (DocWriter's, and every package bundled), panel/pdfjs/LICENSE
+// (pdf.js's). It writes nothing outside the app's own folder. Run: npm ci && npm run build (here, in src/).
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "vite";
@@ -30,7 +30,7 @@ fs.copyFileSync(path.join(here, "upstream", "static", "docwriter-mark.svg"), pat
 fs.rmSync(PDFJS_OUT, { recursive: true, force: true });
 fs.cpSync(path.join(here, "pdfjs"), PDFJS_OUT, { recursive: true, filter: (p) => !p.endsWith(".version") });
 
-// DocWriter's system prompt, the actor's instructions (ag_dashboard/docwriter.py's `instructions`): upstream's
+// DocWriter's system prompt, the actor's instructions (the app's instructions.md): upstream's
 // buildSystemPrompt template, its interpolations filled in as they read for an actor -- the rules come with each
 // message instead (render.ts) -- and any other one stops the build.
 const src = (p) => fs.readFileSync(path.join(here, "upstream", "src", p), "utf8");

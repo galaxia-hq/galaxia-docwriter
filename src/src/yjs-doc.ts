@@ -1,8 +1,8 @@
 /**
- * DocWriter's per-tab Y.Doc registry (upstream src/lib/yjs-doc.ts), its documents shared through the dashboard
- * instead of DocWriter's Hocuspocus server: each tab's Y.Doc is linked (`Link`) to the dashboard's copy of it
- * (ag_dashboard/docwriter.py's `Docs`) -- joined with a POST, the dashboard's updates coming in on the page's one
- * stream (bus.ts), this page's going out as POSTs -- and the dashboard holds the documents unread. What DocWriter's server did to a document's text, the
+ * DocWriter's per-tab Y.Doc registry (upstream src/lib/yjs-doc.ts), its documents shared through the app's backend
+ * instead of DocWriter's Hocuspocus server: each tab's Y.Doc is linked (`Link`) to the backend's copy of it (core.py's
+ * `Docs`) -- joined with a POST, the backend's updates coming in on the page's one stream (bus.ts), this page's going
+ * out as POSTs -- and the backend holds the documents unread. What DocWriter's server did to a document's text, the
  * page does here, with DocWriter's own code:
  *   - seeds a new document from its file (`seed`, sent to one page only);
  *   - folds a change of the file on disk into it (`external`, sent to one page only: applyExternalText);

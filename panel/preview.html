@@ -14,11 +14,12 @@
 			})();
 		</script>
 		<script>
-			// Where this DocWriter is served, /docwriter/w/<key>: every request of the page goes under it (vite.config.mjs)
-			globalThis.__dwBase = (location.pathname.match(/^\/api\/w\/[^/]+\/[0-9a-f]{16}/) || [""])[0];   // its DocWriter's backend
+			// Where this DocWriter's backend is, /api/w/<gatherer>/<instance>, which the page is served under: every
+			// request of the page goes under it (vite.config.mjs)
+			globalThis.__dwBase = (location.pathname.match(/^\/api\/w\/[^/]+\/[0-9a-f]{16}/) || [""])[0];
 		</script>
-		<script type="module" crossorigin src="/assets/preview-D0iptnuG.js"></script>
-		<link rel="modulepreload" crossorigin href="/assets/themes-Cfvgcxp9.js">
+		<script type="module" crossorigin src="/assets/preview-BbwShZYr.js"></script>
+		<link rel="modulepreload" crossorigin href="/assets/themes-B0_Bq_O2.js">
 		<link rel="stylesheet" crossorigin href="/assets/themes-fwms4W0H.css">
 		<link rel="stylesheet" crossorigin href="/assets/preview-DU_9leKq.css">
 	</head>

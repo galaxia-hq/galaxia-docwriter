@@ -1,9 +1,9 @@
 // DocWriter's /api/render, with the actor as its agent: the request -- what the author asked, or a wake-up, a
 // critique pass -- made into DocWriter's per-turn prompt (as upstream's routes/api/render/+server.ts builds it,
 // buildMultiTabPrompt and its parts, from this page's documents), sent to the actor as a message (the dashboard
-// types it into its terminal, or starts it with it: the SDK's agents.send), and the actor's turn, as ag records it in the
-// gatherer (the dashboard's /api/transcript), streamed back as the events DocWriter's page reads -- its words,
-// thinking, tool calls and results, a question it asks -- until the turn is over (actor.ts: the dashboard's status
+// types it into its terminal, or starts it with it: the panel kit's agents.send), and the actor's turn, as Galaxia
+// records it in the gatherer (agents.transcript), streamed back as the events DocWriter's page reads -- its words,
+// thinking, tool calls and results, a question it asks -- until the turn is over (actor.ts: agents.states' status
 // of it). The hooks DocWriter runs on its agent's turns run here too: PostToolUse after each matching call's result,
 // Stop at the turn's end (${base}/api/hooks/run).
 //
@@ -21,7 +21,7 @@ import { getYDocForTab, whenYDocReadyForTab } from './yjs-doc';
 import { base } from './base';
 import { config, meta, tabs, noteTabs } from './state';
 import { current, onActor } from './actor';
-import { ag, agent } from './ag';
+import { galaxia, agent } from './galaxia';
 
 const json = { 'Content-Type': 'application/json' };
 const PROMPT_DIFF_CAP_CHARS = 8_000;
@@ -248,7 +248,7 @@ function fileOf(input: unknown): string | undefined {
 const channel = (): string => current()?.channel ?? agent() ?? config.channel;
 
 async function newestRow(): Promise<number> {
-	const t = await ag().agents.transcript(agent()).catch(() => null);
+	const t = await galaxia().agents.transcript(agent()).catch(() => null);
 	return Math.max(0, ...((t?.items ?? []) as Item[]).map((i) => i.row_id ?? 0));
 }
 
@@ -292,7 +292,7 @@ async function follow(after: number, emit: Emit, signal: AbortSignal, planMode: 
 			if (a && (a.status === 'running' || a.status === 'asking')) seenRunning = true;
 			let items: Item[] = [];
 			try {
-				items = (await ag().agents.transcript(agent(), { after: cursor })).items ?? [];
+				items = (await galaxia().agents.transcript(agent(), { after: cursor })).items ?? [];
 			} catch { continue; }
 			let endsWithReply = false;
 			for (const item of items) {
@@ -349,7 +349,7 @@ async function follow(after: number, emit: Emit, signal: AbortSignal, planMode: 
 
 /** The actor's turn stopped (Esc in its terminal), as Chat's own Esc does. */
 async function interrupt(): Promise<void> {
-	await ag().agents.interrupt(agent()).catch(() => {});
+	await galaxia().agents.interrupt(agent()).catch(() => {});
 }
 
 // ---- The route ------------------------------------------------------------------------------------------------
@@ -384,7 +384,7 @@ export async function render(body: any, signal: AbortSignal | null | undefined):
 				}
 				const after = await newestRow();
 				if (!agent()) throw new Error('No actor works with this DocWriter: attach one (its head\'s agents).');
-				await ag().agents.send(agent(), prompt + (body.planMode ? PLAN_MODE : ''));
+				await galaxia().agents.send(agent(), prompt + (body.planMode ? PLAN_MODE : ''));
 				await kvSet(snapshots);
 				emit('session', { sessionId: channel() });
 				await follow(after, emit, aborted.signal, !!body.planMode);
@@ -422,7 +422,7 @@ export async function answerQuestion(body: { id?: string; answers?: Record<strin
 		return options.length === labels.length ? { options, text: null } : { options: [], text: said };
 	});
 	try {
-		await ag().agents.answer(agent(), ask.call, { answers });
+		await galaxia().agents.answer(agent(), ask.call, { answers });
 		return new Response(JSON.stringify({ ok: true }), { status: 200 });
 	} catch (e) {
 		return new Response(JSON.stringify({ error: (e as Error)?.message ?? String(e) }), { status: 409 });

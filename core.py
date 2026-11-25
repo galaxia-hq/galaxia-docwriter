@@ -1,12 +1,13 @@
-"""DocWriter (github.com/docwriter-org/docwriter, MIT) as an app (application_layer/app_kit/DESIGN.md step 8): its page -- a writing app
-where the author and an agent edit the same draft, the agent's edits proposed beside the text until the author accepts
-them -- built against this backend (ag_apps/docwriter/src -> panel/), and what its own server did, done here or in the
-page. Moved from the dashboard (ag_dashboard/docwriter.py) as it was: what changed is how it reaches the rest.
+"""DocWriter (github.com/docwriter-org/docwriter, MIT) as a Galaxia app: its page -- a writing app where the author and
+an agent edit the same draft, the agent's edits proposed beside the text until the author accepts them -- built against
+this backend (src/ -> panel/), and what its own server did, done here or in the page. What it knows of Galaxia comes
+through backend.py (galaxia_app); this module knows nothing of it.
 
     each DocWriter        an instance of the app (backend.py's DocWriterApp): its KEY is the instance's id, its folder
-                          the workspace; its actor an agent attached to it (made with it: app_agents.py), given its
-                          tools, instructions and edit guard by the host. Its open tabs, and what its actor last saw,
-                          are its own (`kv`, scoped by its key); rules, settings and hooks are the folder's
+                          the workspace; its actor an agent attached to it (the one the app's manifest offers to start
+                          with it), given its tools, instructions and edit guard by Galaxia. Its open tabs, and what
+                          its actor last saw, are its own (`kv`, scoped by its key); rules, settings and hooks are the
+                          folder's
     its documents        `Docs`: each open file one Yjs document (an XmlFragment of paragraphs, DocWriter's comment
                           threads beside it), kept by pycrdt unread and passed between the pages that have it open; its
                           state kept in the app's own database (`docwriter_docs`), so proposals and threads outlive the
@@ -15,14 +16,14 @@ page. Moved from the dashboard (ag_dashboard/docwriter.py) as it was: what chang
     its routes            `api`: files, tabs, settings, hooks (`<folder>/.docwriter/hooks.json`, as DocWriter keeps
                           them), previews, SyncTeX (`synctex`), and the live notices (`live`: a built preview changed)
     a page's stream       what concerns one page -- its documents' changes, the live notices -- told to the app's
-                          panels (Host.tell_panel) addressed to that page (`to`), which ignore the rest
-    the agent's turn      the page's: it builds DocWriter's prompt and sends it to the attached agent through the SDK
-                          (message_agents), and follows the turn there (transcript)
-    the agent's tools     the page's (DocWriter's own code, on its documents): the host relays each call to a panel
+                          panels (panels.tell) addressed to that page (`to`), which ignore the rest
+    the agent's turn      the page's: it builds DocWriter's prompt and sends it to the attached agent through the panel
+                          kit (agents.send: message_agents), and follows the turn there (agents.transcript: transcript)
+    the agent's tools     the page's (DocWriter's own code, on its documents): Galaxia relays each call to a panel
     what the author does  `record`: the app's events in the agent's channel -- docwriter.proposal_resolved (accepted,
                           rejected or dismissed), .comment, .reply, .doc_settings -- records, never in a context
 
-Needs pycrdt, as the dashboard's Editor does (`AVAILABLE`)."""
+Needs pycrdt (requirements.txt; `AVAILABLE`). SyncTeX by its own copy of Galaxia's (tex.py)."""
 import base64
 import json
 import mimetypes
@@ -38,7 +39,7 @@ import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
-from application_layer.app_kit import tex
+import tex
 
 try:
     from pycrdt import Doc
@@ -53,7 +54,7 @@ TOOL_NAME = "docwriter_edit_doc"   # its edit tool, as agents are given it (the 
 KEY = re.compile(r"[0-9a-f]{16}")
 POLL = 0.5                  # seconds between looks at each open file, and each previewed one
 LINGER = 30.0               # seconds a document stays open after its last page goes
-PERSIST = 2.0               # seconds between writes of the documents changed to dashboard.db
+PERSIST = 2.0               # seconds between writes of the documents changed to its database
 PREVIEW_KEEP = 3600.0       # seconds a previewed file is watched after it was last asked for
 PAGE_GONE = 30.0            # seconds a page not heard from is taken to be gone (it says it is there every 10)
 HOOK_TIMEOUT = 300          # seconds a hook's command may run
@@ -369,7 +370,7 @@ class Room:
 
 class Docs:
     """The documents open in DocWriter pages, by file (module doc): looked at every POLL seconds while open, written
-    to dashboard.db every PERSIST, closed LINGER after their last page goes."""
+    to its database every PERSIST, closed LINGER after their last page goes."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -504,7 +505,7 @@ def _stat(path: str) -> Optional[tuple]:
 
 
 class DocWriters:
-    """Every DocWriter the app serves (module doc): its instances, by key, as the host gives them (backend.py)."""
+    """Every DocWriter the app serves (module doc): its instances, by key, as Galaxia gives them (backend.py)."""
 
     def __init__(self, tell: Callable[[str, dict], None], record: Callable[[str, str, dict], None]):
         self.tell, self._record = tell, record          # (key, message) to its panels; (key, type, payload) as events
@@ -522,7 +523,8 @@ class DocWriters:
     # -- which DocWriter
 
     def keep(self, key: str, root: str, gatherer: str, channel: str = "") -> None:
-        """An instance the host opened (or adopted): its folder, its gatherer, its agent's channel."""
+        """An instance Galaxia opened (or adopted, or had open when the backend started): its folder, its gatherer, its
+        agent's channel."""
         with self.lock:
             self.writers[key] = {"key": key, "root": os.path.realpath(root), "gatherer": gatherer, "channel": channel}
 
@@ -575,7 +577,7 @@ class DocWriters:
 
     def _doc_path(self, key: str, tab: str) -> str:
         if self.docs is None:
-            raise DocWriterError("DocWriter needs pycrdt where the dashboard runs", 503)
+            raise DocWriterError("DocWriter needs pycrdt where its backend runs (its requirements.txt)", 503)
         root = self.row(key)["root"]
         return inside(root, tab_id(root, tab))
 
@@ -949,20 +951,19 @@ class DocWriters:
                     return None
         return None
 
-    def preview(self, key: str, path: str) -> Tuple[bytes, str]:
-        """A file of the folder as it is, for the preview (a PDF, an image, a page); watched from now on, so a change
-        to it reloads the preview (`Live`)."""
+    def preview(self, key: str, path: str) -> Tuple[str, str]:
+        """A file of the folder, for the preview (a PDF, an image, a page): (its path, what it is served as) -- the
+        backend has Galaxia serve it from disk (Response.file_at), in the ranges the page asks for. Watched from now
+        on, so a change to it reloads the preview (`Live`)."""
         root = self.row(key)["root"]
         full = inside(root, path, must_exist=True)
         if not os.path.isfile(full):
             raise DocWriterError(f"{path} is not a file")
-        with open(full, "rb") as fh:
-            raw = fh.read()
         self.live.watch(root, full)
         kind = {"pdf": "application/pdf", "md": "text/plain; charset=utf-8", "txt": "text/plain; charset=utf-8",
                 "html": "text/html; charset=utf-8", "htm": "text/html; charset=utf-8", "svg": "image/svg+xml"}.get(_ext(full)) \
             or mimetypes.guess_type(full)[0] or "application/octet-stream"
-        return raw, kind
+        return full, kind
 
 
 def fill(template: str, file: str) -> str:
