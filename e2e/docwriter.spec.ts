@@ -23,6 +23,7 @@ import {
   test,
 } from "./galaxia/test";
 import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
+import { pickTheme } from "./galaxia/app-panels";
 
 const DRAFT = "# Title\n\nBody.\n";
 /** DocWriter's themes' backgrounds (its themes.ts's --bg), of the two the dashboard has. */
@@ -107,11 +108,7 @@ test("its panel connects on its own origin and draws its document, in the dashbo
       .evaluate((el) => getComputedStyle(el).getPropertyValue("--bg").trim());
   const mode = await page.locator("html").getAttribute("data-theme");
   await expect.poll(bg).toBe(mode === "light" ? BG.light : BG.dark);
-  await page.locator("#about-btn").click(); // the dashboard's theme changed: DocWriter's with it
-  await page
-    .locator(`[data-theme-pick="${mode === "light" ? "dark" : "light"}"]`)
-    .click();
-  await page.keyboard.press("Escape");
+  await pickTheme(page, mode === "light" ? "dark" : "light"); // the dashboard's theme changed: DocWriter's with it
   await expect.poll(bg).toBe(mode === "light" ? BG.dark : BG.light);
 });
 
