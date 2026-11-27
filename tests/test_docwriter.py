@@ -466,7 +466,7 @@ class AppTest(Hosted):
     def test_its_setting_is_taken_from_the_home_s_config_the_first_time(self):
         """`wake` was `[dashboard] docwriter_wake` of the home's config.toml before it was a setting: taken from there
         the first time, its page told it (dw)."""
-        with open(os.path.join(self.home, "config.toml"), "w") as fh:
+        with open(os.path.join(self.ag_home, "config.toml"), "w") as fh:         # ag's, in the platform's home
             fh.write("[dashboard]\ndocwriter_wake = true\n")
         d = self.dashboard()
         i = d.open("docwriter", "g", self.root)
