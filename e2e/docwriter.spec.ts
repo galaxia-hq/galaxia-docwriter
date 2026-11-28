@@ -1,5 +1,5 @@
 // DocWriter's own browser tests: its panel, on its own origin, connected to Galaxia by its panel kit (Galaxia.connect)
-// -- opened on a folder of the test's with the test home's Claude Code actor as its agent: drawn in the dashboard's
+// -- opened on a folder of the test's with the test home's Claude Code actor as its agent: drawn in the platform's
 // theme; its document typed in, and the change kept in its file; a change of that file on disk (an actor's, say) told
 // to the panel by its backend (panels.tell, which the panel takes with ui.onMessage) and folded into the document; its
 // page joined from its panel (galaxia.request names it) and let go as the panel closes (panels.on_close).
@@ -32,7 +32,7 @@ import { pickTheme } from "./galaxia/app-panels";
 (galaxia as { oneProcess?: () => void }).oneProcess?.();
 
 const DRAFT = "# Title\n\nBody.\n";
-/** DocWriter's themes' backgrounds (its themes.ts's --bg), of the two the dashboard has. */
+/** DocWriter's themes' backgrounds (its themes.ts's --bg), of the two the platform has. */
 const BG = { light: "#ffffff", dark: "#0f0f0f" };
 
 /** A folder of the test's with a draft in it, removed after the test. */
@@ -98,7 +98,7 @@ async function openDocWriter(
 const paragraph = (panel: FrameLocator, text: string) =>
   panel.locator(".ProseMirror p", { hasText: text });
 
-test("its panel connects on its own origin and draws its document, in the dashboard's theme as it changes", async ({
+test("its panel connects on its own origin and draws its document, in the platform's theme as it changes", async ({
   page,
 }) => {
   const { root } = folder();
@@ -107,14 +107,14 @@ test("its panel connects on its own origin and draws its document, in the dashbo
     new RegExp(`^${appOrigin("docwriter")}/\\?`),
   );
   await expect(panel.locator(".ProseMirror")).toContainText("Title");
-  // DocWriter's theme of the dashboard's name (light or dark), as the panel kit tells it (ui.theme): its background
+  // DocWriter's theme of the platform's name (light or dark), as the panel kit tells it (ui.theme): its background
   const bg = () =>
     panel
       .locator("html")
       .evaluate((el) => getComputedStyle(el).getPropertyValue("--bg").trim());
   const mode = await page.locator("html").getAttribute("data-theme");
   await expect.poll(bg).toBe(mode === "light" ? BG.light : BG.dark);
-  await pickTheme(page, mode === "light" ? "dark" : "light"); // the dashboard's theme changed: DocWriter's with it
+  await pickTheme(page, mode === "light" ? "dark" : "light"); // the platform's theme changed: DocWriter's with it
   await expect.poll(bg).toBe(mode === "light" ? BG.dark : BG.light);
 });
 

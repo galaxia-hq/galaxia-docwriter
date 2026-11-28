@@ -39,7 +39,7 @@ export function makeBus(): Bus {
 	void join();
 	setInterval(async () => {
 		let alive = false;
-		try { alive = !!(await say('alive')).alive; } catch { /* the dashboard away a moment */ }
+		try { alive = !!(await say('alive')).alive; } catch { /* the platform away a moment */ }
 		if (alive) return;
 		if (open) { open = false; emit('down', null); }
 		await join();
@@ -56,7 +56,7 @@ export function makeBus(): Bus {
 	};
 }
 
-/** Resolves once the bus is open: what is asked of the dashboard about this page's stream waits for it. */
+/** Resolves once the bus is open: what is asked of the platform about this page's stream waits for it. */
 export function whenOpen(bus: Bus): Promise<void> {
 	return new Promise((resolve) => {
 		if (bus.isOpen()) return resolve();

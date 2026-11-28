@@ -1,5 +1,5 @@
 // The Claude Agent SDK's two calls DocWriter's document tools are declared with: each tool kept as declared, for
-// tools.ts to offer and run (the dashboard's MCP server offers them to the actor).
+// tools.ts to offer and run (the platform's MCP server offers them to the actor).
 export interface ToolDef {
 	name: string;
 	description: string;

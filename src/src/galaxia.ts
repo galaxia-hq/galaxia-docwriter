@@ -8,9 +8,9 @@
 //                    page connects, then as its backend tells its panels, each time one is attached or detached
 //                    ({agents: [...]}: backend.py)
 //   agentState(ch)   what an attached agent is doing ({status, turn_over, asking, failing, stopped, name}), as the
-//                    agents.states stream says -- followed again once it has ended (the dashboard restarted, say)
+//                    agents.states stream says -- followed again once it has ended (the platform restarted, say)
 //   onAgents(cb)     cb on each change of either
-//   theme(), onTheme(cb)   the dashboard's theme, light or dark (ui.theme): what it is, and cb on each change after
+//   theme(), onTheme(cb)   the platform's theme, light or dark (ui.theme): what it is, and cb on each change after
 //   onMessage(cb)    what its backend tells its panels (ui.onMessage: panels.tell)
 export interface AgentState {
 	channel?: string; status?: string; turn_over?: boolean; name?: string | null;
@@ -117,10 +117,10 @@ export function onAgents(l: () => void): () => void {
 	return () => agentListeners.delete(l);
 }
 
-/** The dashboard's theme, light or dark (null: not known). */
+/** The platform's theme, light or dark (null: not known). */
 export const theme = (): string | null => shownTheme;
 
-/** Called with the dashboard's theme, light or dark, each time it changes. */
+/** Called with the platform's theme, light or dark, each time it changes. */
 export function onTheme(l: (theme: string) => void): void {
 	themeListeners.add(l);
 }

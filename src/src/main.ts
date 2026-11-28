@@ -1,4 +1,4 @@
-// DocWriter's page in the dashboard: connected to Galaxia (its panel kit: galaxia.ts), this DocWriter's settings read
+// DocWriter's page in the platform: connected to Galaxia (its panel kit: galaxia.ts), this DocWriter's settings read
 // (which folder, which actor), the page's server routes answered (backend.ts), the agent's tool calls taken
 // (tools.ts), and DocWriter's own page mounted.
 import '@fontsource/inter/latin-400.css';
@@ -43,8 +43,8 @@ if (!config.error) {
 	serveTools(bus);
 }
 mount(App, { target: document.getElementById('app')! });
-// DocWriter in the dashboard's light or dark: at its start (backend.ts, as its session is read), and each time the
-// dashboard's changes (another of its themes, picked in its View menu, holds until then)
+// DocWriter in the platform's light or dark: at its start (backend.ts, as its session is read), and each time the
+// platform's changes (another of its themes, picked in its View menu, holds until then)
 onTheme((name) => {
 	const theme = themes.find((t) => t.name === (name === 'dark' ? 'dark' : 'light'));
 	if (!theme) return;

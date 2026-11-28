@@ -1,6 +1,6 @@
 """DocWriter's backend (app.toml): a plain program on galaxia_app, run as its manifest says (`python -m
 galaxia_docwriter.backend`) -- `setup(galaxia)` registers what it answers on the `galaxia` object (connect()'s, or a
-test's FakeGalaxia's), then `galaxia.run()` serves it until the dashboard closes the connection. The app's side of what
+test's FakeGalaxia's), then `galaxia.run()` serves it until the platform closes the connection. The app's side of what
 core.py does (module doc there); it imports nothing of Galaxia but galaxia_app.
 
     an instance      a DocWriter: its key the instance's id, its folder the workspace -- kept as a handler first sees it

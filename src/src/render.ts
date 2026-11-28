@@ -1,6 +1,6 @@
 // DocWriter's /api/render, with the actor as its agent: the request -- what the author asked, or a wake-up, a
 // critique pass -- made into DocWriter's per-turn prompt (as upstream's routes/api/render/+server.ts builds it,
-// buildMultiTabPrompt and its parts, from this page's documents), sent to the actor as a message (the dashboard
+// buildMultiTabPrompt and its parts, from this page's documents), sent to the actor as a message (the platform
 // types it into its terminal, or starts it with it: the panel kit's agents.send), and the actor's turn, as Galaxia
 // records it in the gatherer (agents.transcript), streamed back as the events DocWriter's page reads -- its words,
 // thinking, tool calls and results, a question it asks -- until the turn is over (actor.ts: agents.states' status
@@ -240,7 +240,7 @@ function fileOf(input: unknown): string | undefined {
 	return undefined;
 }
 
-/** The actor's channel now: a codex actor's is renamed to its thread's after its first call (the dashboard page says). */
+/** The actor's channel now: a codex actor's is renamed to its thread's after its first call (the platform page says). */
 const channel = (): string => current()?.channel ?? agent() ?? config.channel;
 
 async function newestRow(): Promise<number> {
@@ -403,7 +403,7 @@ export async function render(body: any, signal: AbortSignal | null | undefined):
 }
 
 /** DocWriter's answer to a question the actor asked (AskUserQuestion), given to its terminal's dialog as the
- * dashboard answers one (/api/answer): each question's picked labels as their places among its options. */
+ * platform answers one (/api/answer): each question's picked labels as their places among its options. */
 export async function answerQuestion(body: { id?: string; answers?: Record<string, string> }): Promise<Response> {
 	const a = current();
 	const ask = a?.asking;

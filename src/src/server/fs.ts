@@ -1,4 +1,4 @@
-// Node's fs, the four calls DocWriter's document tools make (mcp-doc-tools.ts), done by the dashboard.
+// Node's fs, the four calls DocWriter's document tools make (mcp-doc-tools.ts), done by the platform.
 import { ask } from './sync';
 
 export function existsSync(path: string): boolean {

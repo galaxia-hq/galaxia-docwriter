@@ -1,4 +1,4 @@
-// DocWriter's server/documents-store.ts: a file opened as a tab, by the dashboard (/api/tabs), not made active.
+// DocWriter's server/documents-store.ts: a file opened as a tab, by the platform (/api/tabs), not made active.
 import { ask } from './sync';
 import { noteTabs } from '../state';
 

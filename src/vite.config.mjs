@@ -1,5 +1,5 @@
 // Builds DocWriter's page (upstream/, its git submodule) into the DocWriter app's panel (panel/), the parts of it
-// that talk to DocWriter's own server swapped for src/'s, which talk to the dashboard's: the aliases below. The
+// that talk to DocWriter's own server swapped for src/'s, which talk to the platform's: the aliases below. The
 // page is served at the app's origin's root, so it is built with absolute paths (its preview page is served deeper).
 import fs from "node:fs";
 import path from "node:path";
@@ -41,10 +41,10 @@ const serverStubs = {
 
 // Changes to DocWriter's own code, each of which must match exactly once (else the build stops: upstream moved):
 const PATCHES = [
-  // its editor wakes the agent after a pause in typing only where the dashboard's setting says so (default: not)
+  // its editor wakes the agent after a pause in typing only where the platform's setting says so (default: not)
   ["lib/editor/TiptapEditor.svelte", "if ($agentSettings.paused) {\n\t\t\tcancelIdleTimer();",
     "if ($agentSettings.paused || !globalThis.__dwWake) {\n\t\t\tcancelIdleTimer();"],
-  // its menus, less what the dashboard does not offer (main.ts's __dwMenus)
+  // its menus, less what the platform does not offer (main.ts's __dwMenus)
   ["routes/+page.svelte", "<MenuBar\n\t\t\t\t{menus}", "<MenuBar\n\t\t\t\tmenus={globalThis.__dwMenus(menus)}"],
 ];
 const patched = {

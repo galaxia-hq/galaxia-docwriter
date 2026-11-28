@@ -1,6 +1,6 @@
-// What DocWriter's server code did on its own disk, asked of the dashboard -- synchronously, as that code expects
-// (a synchronous request: the page waits the few milliseconds the dashboard takes). Only under this DocWriter's
-// folder; the dashboard checks.
+// What DocWriter's server code did on its own disk, asked of the platform -- synchronously, as that code expects
+// (a synchronous request: the page waits the few milliseconds the platform takes). Only under this DocWriter's
+// folder; the platform checks.
 import { base } from '../base';
 
 export function ask(op: string, args: Record<string, unknown>): any {

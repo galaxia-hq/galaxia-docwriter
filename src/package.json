@@ -1,5 +1,5 @@
 {
-  "name": "ag-dashboard-docwriter",
+  "name": "ag-platform-docwriter",
   "private": true,
   "description": "DocWriter's interface (github.com/docwriter-org/docwriter, MIT) for the DocWriter app: its Svelte page, built against the app's backend into panel/ by build.mjs",
   "type": "module",

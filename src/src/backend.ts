@@ -20,7 +20,7 @@ import { getYDocForTab, whenYDocReadyForTab, saveTab } from './yjs-doc';
 import { render, answerQuestion } from './render';
 import { base } from './base';
 import { meta, noteTabs } from './state';
-import { dashboardTheme } from './actor';
+import { platformTheme } from './actor';
 import { galaxia } from './galaxia';
 
 const realFetch = window.fetch.bind(window);
@@ -148,9 +148,9 @@ export function install(): void {
 			if (body.action && !String(body.action).startsWith('dev_')) return threadAction(url.searchParams.get('tab')!, body);
 		}
 		const res = await realFetch(input, init);
-		if (route === 'session' && method === 'GET' && dashboardTheme() && res.ok) {   // its theme the dashboard's, at its start
+		if (route === 'session' && method === 'GET' && platformTheme() && res.ok) {   // its theme the platform's, at its start
 			const v = await res.clone().json().catch(() => null);
-			if (v) return answer({ ...v, theme: dashboardTheme() === 'dark' ? 'dark' : 'light' });
+			if (v) return answer({ ...v, theme: platformTheme() === 'dark' ? 'dark' : 'light' });
 		}
 		if (route === 'tabs' || route === 'document') {           // what the tabs and rules are now
 			res.clone().json().then((v) => {

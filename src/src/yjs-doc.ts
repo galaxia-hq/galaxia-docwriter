@@ -21,7 +21,7 @@ export function useBus(b: Bus): void {
 	bus = b;
 }
 
-const REMOTE = 'remote';            // an update from the dashboard: not sent back
+const REMOTE = 'remote';            // an update from the platform: not sent back
 const SAVE_MS = 400;                // after this page's last change, how long until the file is written
 const LOST_CONNECTION_GRACE_MS = 5_000;
 
@@ -34,7 +34,7 @@ const bytes = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charC
 
 type Handler = (arg?: any) => void;
 
-/** One tab's Y.Doc linked to the dashboard's copy: the subset of HocuspocusProvider DocWriter's page uses
+/** One tab's Y.Doc linked to the platform's copy: the subset of HocuspocusProvider DocWriter's page uses
  * (`synced`, `hasUnsyncedChanges`, their events, `status`). */
 class Link {
 	synced = false;
@@ -61,7 +61,7 @@ class Link {
 				if (v.type === 'update') Y.applyUpdate(this.ydoc, bytes(v.update), REMOTE);
 				else if (v.type === 'external') this.fold(v.text);
 			}),
-			bus.on('open', () => void this.join()),          // again: the dashboard forgot it with the stream that went
+			bus.on('open', () => void this.join()),          // again: the platform forgot it with the stream that went
 			bus.on('down', () => this.setConnected(false))
 		);
 		if (bus.isOpen()) void this.join();
@@ -82,7 +82,7 @@ class Link {
 		for (const h of [...(this.handlers.get(name) ?? [])]) h(arg);
 	}
 
-	/** The document joined at the dashboard: its copy there taken in, and what this page has that it lacks sent. */
+	/** The document joined at the platform: its copy there taken in, and what this page has that it lacks sent. */
 	private async join(): Promise<void> {
 		let v: any;
 		try {
@@ -94,7 +94,7 @@ class Link {
 		}
 		if (this.gone) return;
 		Y.applyUpdate(this.ydoc, bytes(v.update), REMOTE);
-		const mine = Y.encodeStateAsUpdate(this.ydoc, bytes(v.sv));   // what this page has that the dashboard lacks
+		const mine = Y.encodeStateAsUpdate(this.ydoc, bytes(v.sv));   // what this page has that the platform lacks
 		if (mine.length > 2) { this.out.push(mine); void this.flush(); }
 		if (typeof v.seed === 'string') this.ydoc.transact(() => seedYDoc(this.ydoc, v.seed), SYSTEM_ORIGIN);
 		if (typeof v.external === 'string') this.fold(v.external);
@@ -230,7 +230,7 @@ function linked(ydoc: Y.Doc, tabId: string): TabDoc {
 	return { ydoc, link, readyPromise: waitForSynced(link) };
 }
 
-/** Get or create the local Y.Doc, linked to the dashboard's, for `tabId`. */
+/** Get or create the local Y.Doc, linked to the platform's, for `tabId`. */
 export function getYDocForTab(tabId: string): Y.Doc {
 	const existing = registry.get(tabId);
 	if (existing) return existing.ydoc;
@@ -248,13 +248,13 @@ export function getCommentsMapForTab(tabId: string): CommentsMap {
 	return getYDocForTab(tabId).getMap<unknown>(COMMENTS_MAP_NAME);
 }
 
-/** The tab's document, as the dashboard had it first. */
+/** The tab's document, as the platform had it first. */
 export function whenYDocReadyForTab(tabId: string): Promise<void> {
 	getYDocForTab(tabId);
 	return registry.get(tabId)!.readyPromise;
 }
 
-/** True once the dashboard has all of this page's changes to the tab. */
+/** True once the platform has all of this page's changes to the tab. */
 export function waitForTabSync(tabId: string, timeoutMs = 2_000): Promise<boolean> {
 	const doc = registry.get(tabId);
 	if (!doc) return Promise.resolve(false);
@@ -276,7 +276,7 @@ export async function destroyTab(tabId: string): Promise<void> {
 	registry.delete(tabId);
 }
 
-/** A tab's document moved to its new id after its file was renamed: the dashboard moved its copy (`/api/tabs`). */
+/** A tab's document moved to its new id after its file was renamed: the platform moved its copy (`/api/tabs`). */
 export async function renameTab(oldId: string, newId: string): Promise<void> {
 	if (oldId === newId) return;
 	const existing = registry.get(oldId);
@@ -300,7 +300,7 @@ export async function resetAllYDocs(): Promise<void> {
 	for (const [id] of Array.from(registry)) await destroyTab(id);
 }
 
-/** Upstream starts over when its server restarted; the dashboard keeps its documents across restarts. */
+/** Upstream starts over when its server restarted; the platform keeps its documents across restarts. */
 export async function reconcileServerInstance(currentId: string): Promise<void> {
 	try { sessionStorage.setItem(SERVER_INSTANCE_STORAGE_KEY, currentId); } catch { /* this page only */ }
 }

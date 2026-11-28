@@ -2,8 +2,8 @@
 folder, against an installed Galaxia: application_layer/testing/README.md): its documents shared between its pages
 (pycrdt, kept unread), the file on disk folded in by one page, DocWriter's own routes, its pages let go with their
 panels, its setting, its records, its guard on the agent's own edits -- its backend's `setup` run against a fake Galaxia
-(galaxia_app.testing's FakeGalaxia), and as its own process under a real dashboard (application_layer.testing's
-Dashboard: the host's tool gateway gives only an attached agent its tools, instructions and guard), its older actors
+(galaxia_app.testing's FakeGalaxia), and as its own process under a real platform (application_layer.testing's
+Platform: the host's tool gateway gives only an attached agent its tools, instructions and guard), its older actors
 adopted -- and its panel built from the DocWriter its submodule pins, pdf.js's viewer in it."""
 import base64
 import glob
@@ -20,8 +20,8 @@ import unittest
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Galaxia's harness first: the galaxia_app imported after is the one Galaxia's dashboard runs the app's process with
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+# Galaxia's harness first: the galaxia_app imported after is the one Galaxia's platform runs the app's process with
+from application_layer.testing import Platform, HomeBase  # noqa: E402
 import galaxia_app  # noqa: E402
 from galaxia_app import Invalid  # noqa: E402
 from galaxia_app.manifest import load  # noqa: E402
@@ -390,7 +390,7 @@ class BackendTest(Faked):
 
 
 class Hosted(HomeBase):
-    """DocWriter as a real dashboard runs it (application_layer.testing): its own process, on a home of the test's
+    """DocWriter as a real platform runs it (application_layer.testing): its own process, on a home of the test's
     (group `g`, agents c1 and c2), a folder to write in."""
 
     def setUp(self):
@@ -407,10 +407,10 @@ class Hosted(HomeBase):
             fh.write(text)
         return path
 
-    def dashboard(self) -> Dashboard:
-        """A dashboard on the test's home, DocWriter installed: its backend's process started as it is first needed,
+    def platform(self) -> Platform:
+        """A platform on the test's home, DocWriter installed: its backend's process started as it is first needed,
         stopped before the home goes."""
-        return Dashboard(apps=[APP]).within(self)
+        return Platform(apps=[APP]).within(self)
 
     @staticmethod
     def ask(d, inst, method, path, body=None, origin=None):
@@ -420,8 +420,8 @@ class Hosted(HomeBase):
 
 class AppTest(Hosted):
     def test_an_instance_is_a_docwriter_on_its_folder_its_agent_attached(self):
-        d = self.dashboard()
-        m = load(APP)                                                         # its manifest, as the dashboard reads it
+        d = self.platform()
+        m = load(APP)                                                         # its manifest, as the platform reads it
         self.assertEqual((m.instances, m.access, m.agent.offered, list(m.backend.command)),
                          ("many", "task", True, ["python", "-m", "galaxia_docwriter.backend"]))
         self.assertEqual({t.name for t in m.tools}, {"edit_doc", "read_doc", "write_doc", "comment_doc",
@@ -443,7 +443,7 @@ class AppTest(Hosted):
 
     def test_its_setting_is_off_till_the_user_sets_it_its_page_told_it(self):
         """`wake`: not until the user sets it on the Apps page, its page told it (dw), its backend as it changes."""
-        d = self.dashboard()
+        d = self.platform()
         i = d.open("docwriter", "g", self.root)
         self.assertTrue(d.in_task(i, "c1"))
         self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], False)
@@ -454,7 +454,7 @@ class AppTest(Hosted):
         self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], True)
 
     def test_the_author_s_records_are_its_events_in_the_agent_s_channel_never_in_a_context(self):
-        d = self.dashboard()
+        d = self.platform()
         i = d.open("docwriter", "g", self.root)
         self.assertTrue(d.in_task(i, "c1"))
         self.ask(d, i, "POST", "record", {"type": "comment", "payload": {"file": "draft.md", "text": "why?"}})
@@ -465,7 +465,7 @@ class AppTest(Hosted):
                          {"docwriter.proposal_resolved", "docwriter.comment", "docwriter.reply", "docwriter.doc_settings"})
 
     def test_its_guard_refuses_an_attached_agent_s_own_edit_of_an_open_document(self):
-        d = self.dashboard()
+        d = self.platform()
         i = d.open("docwriter", "g", self.root)
         self.assertTrue(d.in_task(i, "c1"))
         self.ask(d, i, "POST", "api/tabs", {"id": "draft.md"})
@@ -476,9 +476,9 @@ class AppTest(Hosted):
 
     def test_an_older_docwriter_s_actor_is_adopted(self):
         key = "12" * 8
-        d = self.dashboard()
+        d = self.platform()
         mine = {"session_id": "c1", "gatherer": "g", "cwd": self.root, "role": json.dumps({"docwriter": key})}
-        d.adopt_actors([mine])                            # its actor from before, as the dashboard adopts it
+        d.adopt_actors([mine])                            # its actor from before, as the platform adopts it
         (i,) = d.instances("g", "docwriter")
         self.assertEqual((i.id, i.folder, d.agents_of(i)), (key, self.root, ["c1"]))
         d.adopt_actors([mine])
@@ -490,11 +490,11 @@ class AppTest(Hosted):
 
 class ServedTest(Hosted):
     """Its panel and its backend on its own origin -- pdf.js's viewer its panel's own -- and its mark from the
-    dashboard's. (What the host does with an app that starts an agent of its own -- the gateway, the guard, its agent
+    platform's. (What the host does with an app that starts an agent of its own -- the gateway, the guard, its agent
     started from the menu or by the coordinator agent -- Galaxia's own tests check on its test app Scribe.)"""
 
     def test_its_page_and_its_backend_on_its_own_origin(self):
-        d = self.dashboard()
+        d = self.platform()
         inst = d.open("docwriter", "g", self.root)
         port = int(d.origin("docwriter").rsplit(":", 1)[1])
         status, page, _ = d.ask("GET", "/", port=port)
@@ -514,7 +514,7 @@ class ServedTest(Hosted):
     def test_pdf_js_and_a_previewed_pdf_from_its_own_origin(self):
         if not os.path.isfile(os.path.join(PANEL, "pdfjs", "web", "viewer.html")):
             self.skipTest("DocWriter's page is not built")
-        d = self.dashboard()
+        d = self.platform()
         inst = d.open("docwriter", "g", self.root)
         port = int(d.origin("docwriter").rsplit(":", 1)[1])
         status, viewer, headers = d.ask("GET", "/pdfjs/web/viewer.html", port=port)
@@ -608,7 +608,7 @@ class IsolationTest(unittest.TestCase):
     """Its backend imports nothing of Galaxia but galaxia_app: the modules its process imports, by name."""
 
     def test_only_galaxia_app(self):
-        library = os.path.dirname(os.path.dirname(os.path.abspath(galaxia_app.__file__)))   # (as the dashboard runs it)
+        library = os.path.dirname(os.path.dirname(os.path.abspath(galaxia_app.__file__)))   # (as the platform runs it)
         said = subprocess.run(
             [sys.executable, "-c", "import sys; sys.path.insert(0, '.'); import galaxia_docwriter.backend; "
              "print('\\n'.join(sorted(m for m in sys.modules if m.split('.')[0] in "
