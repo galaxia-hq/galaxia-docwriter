@@ -22,8 +22,14 @@ import {
   expect,
   test,
 } from "./galaxia/test";
+import * as galaxia from "./galaxia/test";
 import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
 import { pickTheme } from "./galaxia/app-panels";
+
+// The apps' frames in one process in Chrome (Galaxia's oneProcess): closePanel's hover goes from the page into the
+// Sidebar's frame -- the list, where Galaxia draws it -- and on to its card's popup, which Playwright's pointer does not
+// carry across processes. A Galaxia from before the Sidebar ships none, and needs none: its list is the page's own.
+(galaxia as { oneProcess?: () => void }).oneProcess?.();
 
 const DRAFT = "# Title\n\nBody.\n";
 /** DocWriter's themes' backgrounds (its themes.ts's --bg), of the two the dashboard has. */
