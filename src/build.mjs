@@ -60,7 +60,7 @@ for (at += "return `".length; route[at] !== "`"; at++) {
 }
 // the app's instructions (app.toml's instructions_file): who it is, the tools as agents are given them (the tool
 // gateway's docwriter_<tool>), then upstream's system prompt
-const HEAD = "# DocWriter\n\nYou are the agent of DocWriter, a writing app open in the ag dashboard, where the author " +
+const HEAD = "# DocWriter\n\nYou are the agent of DocWriter, a writing app open in Galaxia, where the author " +
   "writes and reviews your work. The workspace is your working folder: its files open in DocWriter as tabs. Change an " +
   "open document only with DocWriter's tools (docwriter_read_doc, docwriter_edit_doc, docwriter_write_doc, " +
   "docwriter_comment_doc, docwriter_reply_to_comment, docwriter_list_threads): your edits are proposed beside the " +
