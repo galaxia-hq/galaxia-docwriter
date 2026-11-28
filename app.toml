@@ -36,14 +36,12 @@ message_agents = true
 transcript = true
 edit_guard = true
 
-# whether a pause in the author's typing wakes the agent, as DocWriter's own does -- kept in the home's config.toml
-# before it was a setting here (`[dashboard] docwriter_wake`), which it takes the first time
+# whether a pause in the author's typing wakes the agent, as DocWriter's own does
 [[settings]]
 name = "wake"
 label = "Wake the agent when I pause"
 type = "boolean"
 default = false
-from_config = "dashboard.docwriter_wake"
 description = "Whether a pause in your typing wakes DocWriter's agent to look at the draft, as DocWriter's own does. Each wake is a message the agent shows and answers."
 
 [[events]]

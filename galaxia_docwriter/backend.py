@@ -15,8 +15,7 @@ core.py does (module doc there); it imports nothing of Galaxia but galaxia_app.
     its setting      `wake` ([[settings]]: a pause in typing wakes the agent), read once, then as the user changes it
 
 What it keeps is in its own database, in its data folder (docwriter.db): the documents' state and what each DocWriter
-and folder keeps. A home that had DocWriter in its dashboard has those in the home's dashboard.db (data.home()): copied
-here once, the first time (`_import`), and left there.
+and folder keeps.
 
 Its page's requests, each a route (core.py's DocWriters answers them), under /api/w/<gatherer>/<instance>/ on its origin
 (or with the instance in the query, as galaxia.request names it) -- refused as {"error": why} with a status, as
@@ -38,7 +37,6 @@ import base64
 import inspect
 import json
 import os
-import sqlite3
 import threading
 from typing import Any, Callable, Dict, List, Optional
 
@@ -48,7 +46,6 @@ from . import core
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the app's folder: its manifest, its panel
 PANEL = os.path.join(APP, "panel")
-IMPORTED = "imported:dashboard.db"
 API_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 
 
@@ -86,7 +83,6 @@ def setup(galaxia) -> core.DocWriters:
         here.events.insert([{"type": f"docwriter.{kind}", "payload": payload}], channel)
 
     core.DB_PATH = os.path.join(galaxia.data.folder(), "docwriter.db")
-    _import(os.path.join(galaxia.data.home(), "dashboard.db"))
     writers = core.DocWriters(tell, record, wake)
 
     def known(here, channels: Optional[List[str]] = None) -> None:
@@ -270,30 +266,6 @@ def setup(galaxia) -> core.DocWriters:
 
 def _error(status: int, text: str) -> Response:
     return Response.json({"error": text}, status)
-
-
-def _import(old: str) -> None:
-    """What DocWriter kept in the dashboard's own database before it was an app (dashboard.db's docwriter_docs and
-    docwriter_kv), copied into its own once: what is here already wins."""
-    conn = core._db()
-    try:
-        if conn.execute("SELECT 1 FROM docwriter_kv WHERE scope = '*' AND name = ?", (IMPORTED,)).fetchone():
-            return
-        if os.path.isfile(old):
-            src = sqlite3.connect(f"file:{old}?mode=ro", uri=True, timeout=8)
-            try:
-                tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-                if "docwriter_docs" in tables:
-                    for row in src.execute("SELECT path, state, disk, at FROM docwriter_docs"):
-                        conn.execute("INSERT OR IGNORE INTO docwriter_docs (path, state, disk, at) VALUES (?, ?, ?, ?)", row)
-                if "docwriter_kv" in tables:
-                    for row in src.execute("SELECT scope, name, value FROM docwriter_kv WHERE scope != '*'"):
-                        conn.execute("INSERT OR IGNORE INTO docwriter_kv (scope, name, value) VALUES (?, ?, ?)", row)
-            finally:
-                src.close()
-        conn.execute("INSERT OR IGNORE INTO docwriter_kv (scope, name, value) VALUES ('*', ?, '1')", (IMPORTED,))
-    finally:
-        conn.close()
 
 
 if __name__ == "__main__":

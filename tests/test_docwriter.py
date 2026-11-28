@@ -4,8 +4,7 @@ folder, against an installed Galaxia: application_layer/testing/README.md): its 
 panels, its setting, its records, its guard on the agent's own edits -- its backend's `setup` run against a fake Galaxia
 (galaxia_app.testing's FakeGalaxia), and as its own process under a real dashboard (application_layer.testing's
 Dashboard: the host's tool gateway gives only an attached agent its tools, instructions and guard), its older actors
-adopted, what it kept in the dashboard's own database copied once -- and its panel built from the DocWriter its
-submodule pins, pdf.js's viewer in it."""
+adopted -- and its panel built from the DocWriter its submodule pins, pdf.js's viewer in it."""
 import base64
 import glob
 import json
@@ -13,7 +12,6 @@ import os
 import queue
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -273,7 +271,7 @@ class DocWritersTest(Kept):
 
 class Faked(Folder):
     """Its backend (backend.py's `setup`) run against a fake Galaxia, which checks each call against its manifest: a home
-    of the test's (data.home), where an old dashboard.db may be, its data folder in it (<home>/apps/docwriter/data)."""
+    of the test's (data.home), its data folder in it (<home>/apps/docwriter/data)."""
 
     def setUp(self):
         super().setUp()
@@ -390,26 +388,6 @@ class BackendTest(Faked):
         self.assertIsNone(f.guard(i, os.path.join(self.root, "notes.md"), caller="c1"))
         self.assertIsNone(f.guard(i, "/etc/hosts", caller="c1"))
 
-    def test_what_an_old_dashboard_kept_is_copied_once(self):
-        key = "12" * 8
-        old = os.path.join(self.home, "dashboard.db")
-        conn = sqlite3.connect(old)
-        conn.executescript("""CREATE TABLE docwriter_docs (path TEXT PRIMARY KEY, state BLOB NOT NULL, disk TEXT, at REAL NOT NULL);
-            CREATE TABLE docwriter_kv (scope TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (scope, name));""")
-        conn.execute("INSERT INTO docwriter_kv VALUES (?, 'tabs', ?)", (key, json.dumps({"order": ["draft.md"], "active": "draft.md"})))
-        conn.execute("INSERT INTO docwriter_kv VALUES ('*', 'tools', '[]')")
-        conn.commit()
-        conn.close()
-        self.fake()
-        self.assertEqual(core.kv_get(key, ["tabs"])["tabs"], json.dumps({"order": ["draft.md"], "active": "draft.md"}))
-        self.assertEqual(core.kv_get("*", ["tools"]), {"tools": None})        # the old tool list: not copied
-        conn = sqlite3.connect(old)
-        conn.execute("UPDATE docwriter_kv SET value = 'changed' WHERE name = 'tabs'")
-        conn.commit()
-        conn.close()
-        self.fake()                                                           # started again: not copied again
-        self.assertNotEqual(core.kv_get(key, ["tabs"])["tabs"], "changed")
-
 
 class Hosted(HomeBase):
     """DocWriter as a real dashboard runs it (application_layer.testing): its own process, on a home of the test's
@@ -463,20 +441,17 @@ class AppTest(Hosted):
         self.assertEqual(status, 200)
         self.assertIn(b"DocWriter preview", page)
 
-    def test_its_setting_is_taken_from_the_home_s_config_the_first_time(self):
-        """`wake` was `[dashboard] docwriter_wake` of the home's config.toml before it was a setting: taken from there
-        the first time, its page told it (dw)."""
-        with open(os.path.join(self.ag_home, "config.toml"), "w") as fh:         # ag's, in the platform's home
-            fh.write("[dashboard]\ndocwriter_wake = true\n")
+    def test_its_setting_is_off_till_the_user_sets_it_its_page_told_it(self):
+        """`wake`: not until the user sets it on the Apps page, its page told it (dw), its backend as it changes."""
         d = self.dashboard()
         i = d.open("docwriter", "g", self.root)
         self.assertTrue(d.in_task(i, "c1"))
-        self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], True)
-        self.assertEqual(d.set_settings("docwriter", wake=False)["wake"], False)       # the user's, from then on
-        deadline = time.time() + 10                                                   # (its backend told meanwhile)
-        while self.ask(d, i, "GET", "dw")[1]["wake"] and time.time() < deadline:
-            time.sleep(0.05)
         self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], False)
+        self.assertEqual(d.set_settings("docwriter", wake=True)["wake"], True)         # the user's, from then on
+        deadline = time.time() + 10                                                   # (its backend told meanwhile)
+        while not self.ask(d, i, "GET", "dw")[1]["wake"] and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertIs(self.ask(d, i, "GET", "dw")[1]["wake"], True)
 
     def test_the_author_s_records_are_its_events_in_the_agent_s_channel_never_in_a_context(self):
         d = self.dashboard()
@@ -499,30 +474,15 @@ class AppTest(Hosted):
         self.assertIsNone(d.guard("g", "c2", os.path.join(self.root, "draft.md")))   # not attached: not its
         self.assertIsNone(d.guard("g", "c1", os.path.join(self.root, "notes.md")))
 
-    def test_an_older_docwriter_s_actor_is_adopted_and_what_it_kept_copied_once(self):
+    def test_an_older_docwriter_s_actor_is_adopted(self):
         key = "12" * 8
-        conn = sqlite3.connect(os.path.join(self.home, "dashboard.db"))          # the dashboard's own, from before
-        conn.executescript("""CREATE TABLE docwriter_docs (path TEXT PRIMARY KEY, state BLOB NOT NULL, disk TEXT, at REAL NOT NULL);
-            CREATE TABLE docwriter_kv (scope TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (scope, name));""")
-        conn.execute("INSERT INTO docwriter_kv VALUES (?, 'tabs', ?)", (key, json.dumps({"order": ["draft.md"], "active": "draft.md"})))
-        conn.execute("INSERT INTO docwriter_kv VALUES ('*', 'tools', '[]')")
-        conn.commit()
-        conn.close()
-        d = self.dashboard()                              # its backend started anew: the old database read once
+        d = self.dashboard()
         mine = {"session_id": "c1", "gatherer": "g", "cwd": self.root, "role": json.dumps({"docwriter": key})}
         d.adopt_actors([mine])                            # its actor from before, as the dashboard adopts it
         (i,) = d.instances("g", "docwriter")
         self.assertEqual((i.id, i.folder, d.agents_of(i)), (key, self.root, ["c1"]))
         d.adopt_actors([mine])
         self.assertEqual([x.id for x in d.instances("g", "docwriter")], [key])                 # once
-        status, tabs = self.ask(d, i, "GET", "api/tabs")
-        self.assertEqual((status, tabs["order"]), (200, ["draft.md"]))      # what it kept, here now
-        own = sqlite3.connect(os.path.join(self.data_folder("docwriter"), "docwriter.db"))
-        try:                                                                 # the old tool list: not copied
-            self.assertIsNone(own.execute("SELECT value FROM docwriter_kv WHERE scope = '*' AND name = 'tools'")
-                              .fetchone())
-        finally:
-            own.close()
         rows = [mine, {"session_id": "c9", "gatherer": "g", "cwd": self.root, "role": json.dumps({"browser": "34" * 8})}]
         d.adopt_actors(rows)
         self.assertEqual([(x.app, x.id) for x in d.instances("g")], [("docwriter", key)])   # its own app's alone
