@@ -13,7 +13,7 @@ backend is the Python package `galaxia_docwriter` (`python -m galaxia_docwriter.
 From Galaxia's Apps page, or:
 
 ```sh
-ag apps install https://github.com/szeighami/galaxia-docwriter
+galaxia apps install https://github.com/szeighami/galaxia-docwriter
 ```
 
 Galaxia shows what the app may do and asks before it installs it.
@@ -33,7 +33,7 @@ corepack pnpm exec playwright install chromium firefox webkit
 
 Galaxia installed with `-e` from a checkout builds its platform's page when the platform first starts; build it once
 before the browser tests: `python -m application_layer.server.page_build`. To try the app in a platform of your
-own, add the folder holding this one to `AG_APPS_PATH` and restart the platform.
+own, add the folder holding this one to `GALAXIA_APPS_PATH` (`AG_APPS_PATH` before Galaxia's step 21) and restart the platform.
 
 The panel (`panel/`) is DocWriter's own page, built against this app's backend and committed. To build it
 again, from DocWriter's source (`src/upstream`, a git submodule, checked out by the build if it isn't) and pdf.js:
