@@ -612,7 +612,7 @@ class IsolationTest(unittest.TestCase):
         said = subprocess.run(
             [sys.executable, "-c", "import sys; sys.path.insert(0, '.'); import galaxia_docwriter.backend; "
              "print('\\n'.join(sorted(m for m in sys.modules if m.split('.')[0] in "
-             "('application_layer', 'agent_layer', 'ag', 'harness_kit', 'home_kit', 'galaxia_app'))))"],
+             "('application_layer', 'galaxia', 'galaxia_app'))))"],
             cwd=APP, capture_output=True, text=True, check=True, env={**os.environ, "PYTHONPATH": library})
         tops = {m.split(".")[0] for m in said.stdout.split()}
         self.assertEqual(tops, {"galaxia_app"})
