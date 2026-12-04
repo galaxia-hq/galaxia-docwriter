@@ -1,8 +1,8 @@
 """DocWriter's own tests, run as its own repository runs them (`python -m unittest discover -s tests` in the app's
-folder, against an installed Galaxia: application_layer/testing/README.md): its documents shared between its pages
+folder, against an installed Galaxia: galaxia/testing/README.md): its documents shared between its pages
 (pycrdt, kept unread), the file on disk folded in by one page, DocWriter's own routes, its pages let go with their
 panels, its setting, its records, its guard on the agent's own edits -- its backend's `setup` run against a fake Galaxia
-(galaxia_app.testing's FakeGalaxia), and as its own process under a real platform (application_layer.testing's
+(galaxia_app.testing's FakeGalaxia), and as its own process under a real platform (galaxia.testing's
 Platform: the host's tool gateway gives only an attached agent its tools, instructions and guard), its older actors
 adopted -- and its panel built from the DocWriter its submodule pins, pdf.js's viewer in it."""
 import base64
@@ -21,7 +21,7 @@ import unittest
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Galaxia's harness first: the galaxia_app imported after is the one Galaxia's platform runs the app's process with
-from application_layer.testing import Platform, HomeBase  # noqa: E402
+from galaxia.testing import Platform, HomeBase  # noqa: E402
 import galaxia_app  # noqa: E402
 from galaxia_app import Invalid  # noqa: E402
 from galaxia_app.manifest import load  # noqa: E402
@@ -390,7 +390,7 @@ class BackendTest(Faked):
 
 
 class Hosted(HomeBase):
-    """DocWriter as a real platform runs it (application_layer.testing): its own process, on a home of the test's
+    """DocWriter as a real platform runs it (galaxia.testing): its own process, on a home of the test's
     (group `g`, agents c1 and c2), a folder to write in."""
 
     def setUp(self):

@@ -1,5 +1,5 @@
 // Galaxia's panel kit (/_galaxia/galaxia.js, which index.html loads from the app's own origin; its types are Galaxia's
-// application_layer/app_kit/js/galaxia.d.ts): this page's one way to Galaxia around it -- `Galaxia.connect()`'s object,
+// frontend/packages/kit/galaxia.d.ts): this page's one way to Galaxia around it -- `Galaxia.connect()`'s object,
 // bound to this DocWriter's instance. `connectGalaxia` once, first (main.ts); then:
 //   galaxia()        the object: its agents' calls (send, answer, interrupt, transcript), its tools' (tools.handle),
 //                    its backend's requests (request: its JSON answer; refused, an Error with the backend's words),

@@ -1,5 +1,5 @@
 """SyncTeX, for DocWriter's preview of a PDF built from TeX sources (core.py's `synctex`) -- DocWriter's own copy of
-what Galaxia's app kit had for its apps (application_layer/app_kit/tex.py), so that the app imports nothing of Galaxia
+what Galaxia's app kit once had for its apps (its tex.py), so that the app imports nothing of Galaxia
 but galaxia_app: between a place in the PDF and a line of its source, by the `synctex` command (TeX Live's), as `synctex
 view` and `synctex edit` answer. What a path may be -- in the app's folder -- is the app's to check; this only runs the
 tool and reads what it says.
