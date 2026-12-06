@@ -379,7 +379,14 @@ export async function render(body: any, signal: AbortSignal | null | undefined):
 				}
 				const after = await newestRow();
 				if (!agent()) throw new Error('No actor works with this DocWriter: attach one (its head\'s agents).');
-				await galaxia().agents.send(agent(), prompt + (body.planMode ? PLAN_MODE : ''));
+				// (1.11) what it is, kept by Galaxia: the user's own words, else the app's own ask (app.toml's [[messages]])
+				const document = active || 'the documents';
+				const said = reviewer && active
+					? { kind: 'review', fields: { document, reviewer: reviewer.name } }
+					: userMessage
+						? { kind: 'request', fields: { document, words: userMessage } }
+						: { kind: 'wakeup', fields: { document } };
+				await galaxia().agents.send(agent(), prompt + (body.planMode ? PLAN_MODE : ''), said);
 				await kvSet(snapshots);
 				emit('session', { sessionId: channel() });
 				await follow(after, emit, aborted.signal, !!body.planMode);

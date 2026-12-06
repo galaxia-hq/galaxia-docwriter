@@ -13,7 +13,7 @@ access = "task"
 instructions_file = "instructions.md"
 tools_file = "tools.json"
 mark = "mark.svg"
-galaxia = "1.2"
+galaxia = "1.11"
 
 [agent]
 offered = true
@@ -24,6 +24,25 @@ name = "DocWriter · {folder}"
 when = "<workspace_state>"
 pattern = '<user_(?:message|feedback)[^>]*>\s*([\s\S]*?)(?:\s*</user_|$)'
 otherwise = "A DocWriter request"
+
+# (1.11) What its messages to its agent are, as Chat and the list say them: the user's request, their own words carried
+# with the documents' state (yours: their words alone, from the document); a reviewer's pass the user asked for, and a
+# wake-up on the notes left in the documents, the app's own asks (notices). [asked] above reads a message stored before.
+[[messages]]
+kind = "request"
+shape = "yours"
+by_user = true
+line = "{document}"
+
+[[messages]]
+kind = "review"
+shape = "notice"
+line = "{reviewer} reviews {document}"
+
+[[messages]]
+kind = "wakeup"
+shape = "notice"
+line = "Wake-up on {document}: the notes left in it"
 
 [backend]
 command = ["python", "-m", "galaxia_docwriter.backend"]

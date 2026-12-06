@@ -42,7 +42,7 @@ export interface Kit {
 	readonly agents: {
 		attached(): Promise<unknown[]>;
 		states(each: (item: { channel?: string; state?: AgentState | null }) => void): Stream<unknown>;
-		send(channel: string, text: string): Promise<unknown>;
+		send(channel: string, text: string, options?: { kind?: string; fields?: Record<string, unknown> }): Promise<unknown>;
 		answer(channel: string, call: string, choice: Record<string, unknown>): Promise<unknown>;
 		interrupt(channel: string): Promise<unknown>;
 		transcript(channel: string, options?: { after?: number }): Promise<{ items?: any[] }>;
